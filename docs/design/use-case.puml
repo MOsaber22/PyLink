@@ -1,0 +1,72 @@
+@startuml
+title PayLink Use-Case Diagram
+left to right direction
+
+actor Customer
+actor Agent
+actor Administrator
+actor "Support Employee" as Support
+actor Biller
+actor "Notification Provider" as NotificationProvider
+
+rectangle "PayLink System" {
+  usecase "Register account\n(FR-1)" as Register
+  usecase "Upgrade verification\n(FR-2)" as Upgrade
+  usecase "View wallet balances\n(FR-3)" as ViewWallet
+  usecase "View transaction history\n(FR-3)" as ViewHistory
+  usecase "Top up wallet\n(FR-4)" as TopUp
+  usecase "Browse billers and services\n(FR-7)" as BrowseBillers
+  usecase "View required input fields\n(FR-7)" as ViewFields
+  usecase "Inquire about bill\n(FR-8)" as BillInquiry
+  usecase "Pay bill from wallet\n(FR-9)" as PayBill
+  usecase "Pay bill for customer\n(FR-17)" as AgentPayment
+  usecase "Receive payment notification\n(FR-22)" as ReceiveNotification
+  usecase "Request payment refund\n(FR-27, Could)" as RequestRefund
+
+  usecase "Manage billers and services\n(FR-6)" as ManageBillers
+  usecase "Configure fees, limits,\nand promotions\n(FR-16, FR-24)" as ConfigureRules
+  usecase "Search payment by reference\n(FR-20)" as SearchPayment
+  usecase "Block or unblock account\n(FR-21)" as ManageAccount
+  usecase "Approve refund request\n(FR-27, Could)" as ApproveRefund
+  usecase "View daily operational totals\n(FR-28, Could)" as ViewTotals
+
+  usecase "Respond to bill inquiry" as RespondInquiry
+  usecase "Process payment request" as ProcessPayment
+  usecase "Send asynchronous callback\n(FR-14)" as SendCallback
+  usecase "Submit settlement data\n(FR-26)" as SubmitSettlement
+  usecase "Deliver notification" as DeliverNotification
+}
+
+Customer -- Register
+Customer -- Upgrade
+Customer -- ViewWallet
+Customer -- ViewHistory
+Customer -- TopUp
+Customer -- BrowseBillers
+Customer -- ViewFields
+Customer -- BillInquiry
+Customer -- PayBill
+Customer -- ReceiveNotification
+Customer -- RequestRefund
+
+Agent -- AgentPayment
+
+Administrator -- ManageBillers
+Administrator -- ConfigureRules
+Administrator -- ViewTotals
+
+Support -- SearchPayment
+Support -- ManageAccount
+Support -- ApproveRefund
+
+Biller -- BillInquiry
+Biller -- PayBill
+Biller -- RespondInquiry
+Biller -- ProcessPayment
+Biller -- SendCallback
+Biller -- SubmitSettlement
+
+NotificationProvider -- DeliverNotification
+ReceiveNotification -- NotificationProvider
+
+@enduml
