@@ -297,7 +297,7 @@ The brief asks the team to select and measure at least six NFRs and expects the 
 
 These requirements inform architecture and later phases; they do not change the functional stories above.
 
-- Declare one language/framework choice in Phase 1 and keep it fixed afterward (brief options: Java Spring Boot, .NET, Node NestJS, or Python FastAPI).
+- **Chosen and fixed for this project:** Python 3 with FastAPI. This satisfies the brief's language/framework choice requirement; keep this stack fixed after Phase 1.
 - Use a relational database with at least 10 tables and store schema migrations in the repository.
 - Document at least 20 REST endpoints with OpenAPI, plus one asynchronous flow.
 - Apply at least five design patterns for real reasons; suggested patterns include Adapter/Factory for billers, Strategy for fees, State for payment lifecycle, Chain of Responsibility for fraud checks, Observer for notifications, and Command for retries.
