@@ -6,9 +6,9 @@ The project focuses on safe money movement, clear payment status, modular biller
 
 ## Project status
 
-**Selected stack:** Python 3 and FastAPI.
+**Selected stack:** Python 3, FastAPI, and PostgreSQL.
 
-This repository is currently at the requirements and design stage. The runnable API, database, Docker configuration, mock billers, and CI workflow have not been added yet, so there is no application start command at this stage. Once the runnable foundation is committed, this section will include the exact local setup steps.
+**Current milestone (Phase 1 completed):** Requirements pack, all six UML/ER design diagrams, prompt log, Docker & Docker Compose foundation (FastAPI health checks + PostgreSQL), and GitHub Actions CI workflow (lint, unit tests, and Docker image build) are in place.
 
 ## Features in scope
 
@@ -51,40 +51,77 @@ The Phase 1 design targets a layered or hexagonal modular monolith. Planned modu
 
 - [Requirements pack (Markdown)](docs/requirements.md) - problem summary, stakeholders, all functional requirements as user stories, Given/When/Then acceptance criteria, business rules, NFRs, technical constraints, and open questions.
 - [Requirements pack (PDF)](output/pdf/paylink-requirements-pack.pdf) - report version of the requirements pack.
-- [Use-case diagram source](docs/design/use-case.puml) - editable PlantUML source.
-- [AI prompt log](docs/prompt-log.md) - record AI prompts, tool/model, answer summary, and the team's verdict.
+- [Design diagrams (PlantUML)](docs/design/) - editable sources for use-case, domain class, pay-a-bill sequence, refund-failed-payment sequence, payment state, and ER diagrams.
+- [AI prompt log](docs/prompt-log.md) - record of AI prompts, tools/models, answer summaries, and the team's verdicts.
 
 ## Repository layout
 
 ```text
 .
-├── README.md
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── docs/
 │   ├── requirements.md
 │   ├── prompt-log.md
 │   └── design/
+│       ├── domain-class-diagram.puml
+│       ├── er-diagram.puml
+│       ├── pay-bill-sequence.puml
+│       ├── payment-state.puml
+│       ├── refund-sequence.puml
 │       └── use-case.puml
-└── output/
-    └── pdf/
-        └── paylink-requirements-pack.pdf
+├── output/
+│   └── pdf/
+│       └── paylink-requirements-pack.pdf
+├── tests/
+│   └── test_main.py
+├── .dockerignore
+├── .env.example
+├── .gitignore
+├── compose.yaml
+├── Dockerfile
+├── main.py
+├── README.md
+└── requirements.txt
 ```
 
-The Phase 1 design pack also requires editable source for the domain class diagram, pay-a-bill sequence diagram, failed-payment refund sequence diagram, payment-state diagram, and ER diagram. Add those sources under `docs/design/` as the team completes them.
+## Quick Start (Docker)
 
-## Local development
+### Prerequisites
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and running.
 
-The backend and Docker files are not in this repository yet. When the foundation is ready, the intended local workflow is to start the API, database, and mock billers with Docker Compose. The final run command and any environment configuration will be documented here alongside those files.
+### Run Locally
+1. **Clone the repository:**
+   ```bash
+   git clone [https://github.com/MOsaber22/PyLink.git](https://github.com/MOsaber22/PyLink.git)
+   cd PyLink
+   ```
 
-## Phase 1 submission
+2. **Create the environment file:**
+   - **Windows (CMD / PowerShell):**
+```bash
+copy .env.example .env
+```
+   - **Linux / macOS:**
+```bash
+cp .env.example .env
+```
 
-Before submission, the team should:
+3. **Build and start the application and database:**
+   ```bash
+   docker compose up --build -d
+   ```
 
-1. Complete and review the requirements and all six diagram source files.
-2. Add the Dockerfile, Docker Compose setup, and GitHub Actions workflow.
-3. Maintain the required prompt log and review AI-generated work before using it.
-4. Tag the complete repository as `phase-1` and upload one PDF report to the course page by the deadline.
+### Verify the Setup
+- **API Health Check:** `http://localhost:8000/health` → `{"status": "ok"}`
+- **Database Health Check:** `http://localhost:8000/health/db` → `{"status": "ok", "database": "connected"}`
+- **Interactive API Docs:** `http://localhost:8000/docs`
 
-See the [requirements pack](docs/requirements.md) for the detailed criteria and currently open decisions.
+### Useful Commands
+- **Check running containers:** `docker compose ps`
+- **View container logs:** `docker compose logs -f`
+- **Stop containers:** `docker compose down`
 
 ## Using AI responsibly
 
