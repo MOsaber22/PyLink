@@ -1,0 +1,335 @@
+@startuml
+title PayLink - Domain Class Diagram
+top to bottom direction
+skinparam classAttributeIconSize 0
+
+' =========================
+' Users and roles
+' =========================
+abstract class User {
+  -userId: String
+  -name: String
+  -phone: String
+  -accountStatus: AccountStatus
+  -blockedUntil: DateTime
+}
+
+class Customer {
+  -verificationLevel: VerificationLevel
+  +register()
+  +upgradeVerification()
+  +requestRefund()
+}
+
+class Agent {
+  -agentCode: String
+  +payOnBehalfOfCustomer()
+}
+
+class SupportEmployee {
+  +searchPayment()
+  +blockAccount()
+  +unblockAccount()
+  +approveRefund()
+}
+
+class Admin {
+  +manageBillers()
+  +manageServices()
+  +updateFeeRules()
+  +updateLimits()
+}
+
+User <|-- Customer
+User <|-- Agent
+User <|-- SupportEmployee
+User <|-- Admin
+
+' =========================
+' Wallet and financial records
+' =========================
+class Wallet {
+  -walletId: String
+  -currency: String
+  +calculateAvailableBalance()
+  +calculateHeldBalance()
+}
+
+class LedgerEntry {
+  -entryId: String
+  -amount: Decimal
+  -entryType: LedgerEntryType
+  -createdAt: DateTime
+  -description: String
+}
+
+class Hold {
+  -holdId: String
+  -amount: Decimal
+  -createdAt: DateTime
+  -releasedAt: DateTime
+}
+
+class TopUp {
+  -topUpId: String
+  -amount: Decimal
+  -method: TopUpMethod
+  -reference: String
+  -createdAt: DateTime
+}
+
+Customer "1" --> "1" Wallet : owns
+Agent "1" --> "1" Wallet : owns
+Wallet "1" *-- "0..*" LedgerEntry : records
+Wallet "1" *-- "0..*" Hold : reserves funds
+Wallet "1" --> "0..*" TopUp : receives
+TopUp "1" --> "0..1" LedgerEntry : records credit
+TopUp "0..*" --> "1" User : initiated by
+
+' =========================
+' Billers, services and bills
+' =========================
+class Biller {
+  -billerId: String
+  -name: String
+  -active: Boolean
+}
+
+class Service {
+  -serviceId: String
+  -name: String
+  -minimumAmount: Decimal
+  -maximumAmount: Decimal
+  -active: Boolean
+}
+
+class RequiredInputField {
+  -fieldName: String
+  -isRequired: Boolean
+}
+
+Biller "1" *-- "1..*" Service : offers
+Service "1" *-- "1..*" RequiredInputField : requires
+
+class Bill {
+  -billReference: String
+  -amountDue: Decimal
+}
+
+class BillInquiry <<value object>> {
+  -amountDue: Decimal
+  -billerReference: String
+}
+
+Customer "1" --> "0..*" Bill : has
+Service "1" --> "0..*" Bill : issues
+BillInquiry ..> Service : performed for
+BillInquiry ..> Bill : returns
+
+' =========================
+' Payments and refunds
+' =========================
+class Payment {
+  -paymentId: String
+  -reference: String
+  -idempotencyKey: String
+  -billAmount: Decimal
+  -serviceFee: Decimal
+  -totalAmount: Decimal
+  -status: PaymentStatus
+  -createdAt: DateTime
+  +initiate()
+  +holdFunds()
+  +complete()
+  +reject()
+  +markUnknown()
+  +fail()
+}
+
+Payment "1" --> "0..1" Hold : creates
+Customer "1" --> "0..*" Payment : makes
+Agent "0..1" --> "0..*" Payment : handles
+Payment "0..*" --> "1" Service : pays through
+Payment "0..*" --> "0..1" Bill : pays
+Payment ..> BillInquiry : may use
+
+class Refund {
+  -refundId: String
+  -amount: Decimal
+  -requestedAt: DateTime
+  -approvedAt: DateTime
+}
+
+Payment "1" --> "0..*" Refund : may have
+Customer "1" --> "0..*" Refund : requests
+SupportEmployee "0..1" --> "0..*" Refund : approves
+Refund "1" --> "0..1" LedgerEntry : records return
+
+' =========================
+' Fees, promotions and commissions
+' =========================
+class FeeRule {
+  -ruleId: String
+  -ruleType: FeeRuleType
+  -configuration: String
+  +calculateFee()
+}
+
+class Promotion {
+  -promotionId: String
+  -startDate: Date
+  -endDate: Date
+  -promotionalFee: Decimal
+  +isActive()
+}
+
+class Commission {
+  -commissionId: String
+  -amount: Decimal
+  -createdAt: DateTime
+}
+
+Service "1" --> "1" FeeRule : uses
+Biller "1" --> "0..*" Promotion : selected for
+Payment "1" --> "0..1" Commission : generates
+Agent "1" --> "0..*" Commission : earns
+Commission "1" --> "0..1" LedgerEntry : credits wallet
+Payment "1" --> "0..*" LedgerEntry : financial movements
+
+' =========================
+' Notifications and auditing
+' =========================
+class Notification {
+  -notificationId: String
+  -channel: NotificationChannel
+  -status: NotificationStatus
+  -retryCount: Integer
+  -message: String
+  +send()
+  +retry()
+  +markUndelivered()
+}
+
+class AuditLog {
+  -auditId: String
+  -action: String
+  -targetType: String
+  -targetId: String
+  -reason: String
+  -timestamp: DateTime
+}
+
+Payment "1" --> "0..*" Notification : triggers
+Customer "1" --> "0..*" Notification : receives
+User "0..1" --> "0..*" AuditLog : performs
+AuditLog ..> LedgerEntry : may record
+AuditLog ..> Payment : may record
+
+' =========================
+' Limits
+' =========================
+class LimitRule {
+  -limitRuleId: String
+  -verificationLevel: VerificationLevel
+  -dailyLimit: Decimal
+  -minimumPayment: Decimal
+  -maximumPayment: Decimal
+}
+
+Admin ..> LimitRule : manages
+Customer ..> LimitRule : subject to
+
+' =========================
+' Reconciliation
+' =========================
+class SettlementFile {
+  -fileId: String
+  -fileName: String
+  -settlementDate: Date
+  -importedAt: DateTime
+}
+
+class ReconciliationReport {
+  -reportId: String
+  -reportDate: Date
+  -generatedAt: DateTime
+}
+
+class ReconciliationDiscrepancy {
+  -discrepancyId: String
+  -description: String
+}
+
+Biller "1" --> "0..*" SettlementFile : provides
+SettlementFile "1" --> "0..1" ReconciliationReport : used to generate
+ReconciliationReport "1" *-- "0..*" ReconciliationDiscrepancy : contains
+ReconciliationDiscrepancy "0..*" --> "0..1" Payment : concerns
+
+' =========================
+' Enumerations
+' =========================
+enum PaymentStatus {
+  Initiated
+  FundsHeld
+  SentToBiller
+  Completed
+  Failed
+  Unknown
+  Rejected
+  Refunded
+}
+
+enum VerificationLevel {
+  Basic
+  Verified
+}
+
+enum AccountStatus {
+  Active
+  Blocked
+}
+
+enum LedgerEntryType {
+  TopUp
+  Payment
+  Fee
+  Refund
+  Commission
+  Hold
+  HoldRelease
+}
+
+enum TopUpMethod {
+  SimulatedCard
+  AgentCash
+}
+
+enum FeeRuleType {
+  Fixed
+  Percentage
+  Tiered
+}
+
+enum NotificationChannel {
+  SMS
+  Push
+  Email
+}
+
+enum NotificationStatus {
+  Pending
+  Sent
+  Failed
+  Undelivered
+}
+
+User --> AccountStatus
+Customer --> VerificationLevel
+Payment --> PaymentStatus
+LedgerEntry --> LedgerEntryType
+TopUp --> TopUpMethod
+FeeRule --> FeeRuleType
+Notification --> NotificationChannel
+Notification --> NotificationStatus
+
+@enduml

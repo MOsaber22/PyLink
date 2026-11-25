@@ -1,0 +1,321 @@
+@startuml
+' PayLink - Entity Relationship Diagram
+' Relational database design derived from the PayLink project brief.
+' PK = Primary Key, FK = Foreign Key, UQ = Unique
+
+!theme plain
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam entity {
+  BackgroundColor White
+  BorderColor #34495E
+  FontColor #17202A
+}
+title PayLink - Database ER Diagram
+
+entity "users" as users {
+  * user_id : BIGINT <<PK>>
+  --
+  full_name : VARCHAR(120)
+  phone : VARCHAR(20) <<UQ>>
+  email : VARCHAR(160) <<UQ>>
+  password_hash : VARCHAR(255)
+  role : VARCHAR(20)
+  verification_level : VARCHAR(20)
+  account_status : VARCHAR(20)
+  blocked_until : TIMESTAMP
+  created_at : TIMESTAMP
+}
+
+entity "wallets" as wallets {
+  * wallet_id : BIGINT <<PK>>
+  --
+  user_id : BIGINT <<FK, UQ>>
+  currency : CHAR(3)
+  created_at : TIMESTAMP
+}
+
+entity "ledger_entries" as ledger {
+  * ledger_entry_id : BIGINT <<PK>>
+  --
+  wallet_id : BIGINT <<FK>>
+  entry_type : VARCHAR(30)
+  amount : DECIMAL(12,2)
+  source_type : VARCHAR(30)
+  source_id : BIGINT
+  description : VARCHAR(255)
+  created_at : TIMESTAMP
+}
+
+entity "holds" as holds {
+  * hold_id : BIGINT <<PK>>
+  --
+  wallet_id : BIGINT <<FK>>
+  payment_id : BIGINT <<FK, UQ>>
+  amount : DECIMAL(12,2)
+  status : VARCHAR(20)
+  created_at : TIMESTAMP
+  released_at : TIMESTAMP
+}
+
+entity "top_ups" as topups {
+  * top_up_id : BIGINT <<PK>>
+  --
+  wallet_id : BIGINT <<FK>>
+  initiated_by_user_id : BIGINT <<FK>>
+  amount : DECIMAL(12,2)
+  method : VARCHAR(20)
+  status : VARCHAR(20)
+  external_reference : VARCHAR(100)
+  created_at : TIMESTAMP
+}
+
+entity "billers" as billers {
+  * biller_id : BIGINT <<PK>>
+  --
+  name : VARCHAR(100)
+  integration_type : VARCHAR(30)
+  protocol : VARCHAR(20)
+  is_active : BOOLEAN
+}
+
+entity "services" as services {
+  * service_id : BIGINT <<PK>>
+  --
+  biller_id : BIGINT <<FK>>
+  name : VARCHAR(100)
+  service_type : VARCHAR(30)
+  min_amount : DECIMAL(12,2)
+  max_amount : DECIMAL(12,2)
+  is_active : BOOLEAN
+}
+
+entity "required_input_fields" as input_fields {
+  * input_field_id : BIGINT <<PK>>
+  --
+  service_id : BIGINT <<FK>>
+  field_name : VARCHAR(80)
+  display_label : VARCHAR(100)
+  data_type : VARCHAR(30)
+  is_required : BOOLEAN
+}
+
+entity "bills" as bills {
+  * bill_id : BIGINT <<PK>>
+  --
+  customer_id : BIGINT <<FK>>
+  service_id : BIGINT <<FK>>
+  bill_reference : VARCHAR(120)
+  amount_due : DECIMAL(12,2)
+  inquiry_status : VARCHAR(20)
+  inquired_at : TIMESTAMP
+  expires_at : TIMESTAMP
+}
+
+entity "payments" as payments {
+  * payment_id : BIGINT <<PK>>
+  --
+  customer_id : BIGINT <<FK>>
+  agent_id : BIGINT <<FK, NULL>>
+  service_id : BIGINT <<FK>>
+  bill_id : BIGINT <<FK, NULL>>
+  idempotency_key : VARCHAR(120) <<UQ>>
+  payment_reference : VARCHAR(100) <<UQ>>
+  bill_amount : DECIMAL(12,2)
+  service_fee : DECIMAL(12,2)
+  total_amount : DECIMAL(12,2)
+  status : VARCHAR(20)
+  biller_reference : VARCHAR(120)
+  failure_reason : VARCHAR(255)
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "refunds" as refunds {
+  * refund_id : BIGINT <<PK>>
+  --
+  payment_id : BIGINT <<FK>>
+  requested_by_customer_id : BIGINT <<FK>>
+  approved_by_user_id : BIGINT <<FK, NULL>>
+  amount : DECIMAL(12,2)
+  status : VARCHAR(20)
+  reason : VARCHAR(255)
+  requested_at : TIMESTAMP
+  processed_at : TIMESTAMP
+}
+
+entity "fee_rules" as fee_rules {
+  * fee_rule_id : BIGINT <<PK>>
+  --
+  service_id : BIGINT <<FK>>
+  rule_type : VARCHAR(20)
+  fixed_amount : DECIMAL(12,2)
+  percentage : DECIMAL(7,4)
+  minimum_fee : DECIMAL(12,2)
+  threshold_amount : DECIMAL(12,2)
+  upper_tier_fee : DECIMAL(12,2)
+  effective_from : TIMESTAMP
+  effective_to : TIMESTAMP
+  is_active : BOOLEAN
+}
+
+entity "promotions" as promotions {
+  * promotion_id : BIGINT <<PK>>
+  --
+  biller_id : BIGINT <<FK>>
+  name : VARCHAR(100)
+  starts_at : TIMESTAMP
+  ends_at : TIMESTAMP
+  is_active : BOOLEAN
+}
+
+entity "commissions" as commissions {
+  * commission_id : BIGINT <<PK>>
+  --
+  payment_id : BIGINT <<FK, UQ>>
+  agent_id : BIGINT <<FK>>
+  amount : DECIMAL(12,2)
+  rate : DECIMAL(7,4)
+  status : VARCHAR(20)
+  credited_at : TIMESTAMP
+}
+
+entity "limit_rules" as limit_rules {
+  * limit_rule_id : BIGINT <<PK>>
+  --
+  verification_level : VARCHAR(20)
+  daily_limit : DECIMAL(12,2)
+  min_payment_amount : DECIMAL(12,2)
+  max_payment_amount : DECIMAL(12,2)
+  velocity_count : INTEGER
+  velocity_window_seconds : INTEGER
+  block_duration_seconds : INTEGER
+  is_active : BOOLEAN
+}
+
+entity "notifications" as notifications {
+  * notification_id : BIGINT <<PK>>
+  --
+  payment_id : BIGINT <<FK>>
+  recipient_user_id : BIGINT <<FK>>
+  channel : VARCHAR(20)
+  message : TEXT
+  status : VARCHAR(20)
+  retry_count : INTEGER
+  created_at : TIMESTAMP
+  sent_at : TIMESTAMP
+}
+
+entity "audit_logs" as audit_logs {
+  * audit_log_id : BIGINT <<PK>>
+  --
+  actor_user_id : BIGINT <<FK, NULL>>
+  action : VARCHAR(100)
+  target_type : VARCHAR(40)
+  target_id : BIGINT
+  reason : VARCHAR(255)
+  created_at : TIMESTAMP
+}
+
+entity "settlement_files" as settlement_files {
+  * settlement_file_id : BIGINT <<PK>>
+  --
+  biller_id : BIGINT <<FK>>
+  file_name : VARCHAR(255)
+  received_at : TIMESTAMP
+  processing_status : VARCHAR(20)
+}
+
+entity "reconciliation_reports" as reports {
+  * report_id : BIGINT <<PK>>
+  --
+  settlement_file_id : BIGINT <<FK, UQ>>
+  generated_at : TIMESTAMP
+  total_records : INTEGER
+  matched_records : INTEGER
+  discrepancy_count : INTEGER
+  status : VARCHAR(20)
+}
+
+entity "reconciliation_discrepancies" as discrepancies {
+  * discrepancy_id : BIGINT <<PK>>
+  --
+  report_id : BIGINT <<FK>>
+  payment_id : BIGINT <<FK, NULL>>
+  external_reference : VARCHAR(120)
+  discrepancy_type : VARCHAR(50)
+  details : VARCHAR(255)
+  resolution_status : VARCHAR(20)
+}
+
+' Core account and wallet relationships
+users ||--|| wallets : owns
+wallets ||--o{ ledger : records
+wallets ||--o{ holds : reserves
+wallets ||--o{ topups : receives
+users ||--o{ topups : initiates
+
+' Biller catalog and bill inquiry result
+billers ||--o{ services : offers
+services ||--o{ input_fields : requires
+users ||--o{ bills : customer
+services ||--o{ bills : queried_for
+
+' Payments
+users ||--o{ payments : customer_makes
+users o|--o{ payments : agent_handles
+services ||--o{ payments : used_for
+bills o|--o{ payments : paid_by
+payments ||--o| holds : reserves_funds
+payments ||--o{ refunds : may_be_refunded
+users ||--o{ refunds : requests
+users o|--o{ refunds : approves
+
+' Fees and commissions
+services ||--o{ fee_rules : configured_with
+billers ||--o{ promotions : runs
+payments ||--o| commissions : generates
+users ||--o{ commissions : agent_earns
+
+' Limits, notifications, audit
+users }o--o{ limit_rules : governed_by
+payments ||--o{ notifications : triggers
+users ||--o{ notifications : receives
+users o|--o{ audit_logs : performs
+
+' Reconciliation
+billers ||--o{ settlement_files : sends
+settlement_files ||--o| reports : produces
+reports ||--o{ discrepancies : contains
+payments o|--o{ discrepancies : may_be_flagged
+
+note right of ledger
+  Balance is derived from ledger entries;
+  do not treat a stored balance as the
+  source of truth.
+  source_type/source_id identifies the
+  business event that caused the entry.
+end note
+
+note bottom of users
+  role values include CUSTOMER, AGENT,
+  SUPPORT and ADMIN. Agent/customer are
+  user roles; each user has one wallet
+  in this proposed schema.
+end note
+
+note bottom of bills
+  A bill row stores the result/reference
+  returned by an inquiry. BillInquiry is
+  modeled as a domain value object and
+  does not need a separate table here.
+end note
+
+note bottom of limit_rules
+  The user-to-limit rule association is
+  based on verification level. The rule
+  values are configurable, as required.
+end note
+
+@enduml
