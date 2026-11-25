@@ -22,7 +22,7 @@ jobs:
         run: ruff check .
 
       - name: Test
-        run: pytest -q
+        run: python -m pytest -q
 
       - name: Build Docker Image
         run: docker build -t paylink-api:ci .
