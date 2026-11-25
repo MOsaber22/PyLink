@@ -1,0 +1,131 @@
+@startuml
+title Refund a Failed Payment - PayLink
+
+autonumber
+hide footbox
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 85
+
+actor Customer
+participant "Notification Service" as NS
+participant "Payment Processing" as PP
+participant "Accounts and Wallet" as AW
+participant "Wallet Ledger" as WL
+participant "Biller Integration" as BI
+participant Biller
+
+note over PP, AW
+Precondition:
+Payment state = SentToBiller
+Amount is already held in the wallet.
+end note
+
+PP -> BI: sendPaymentRequest(paymentId, billDetails)
+activate BI
+
+BI -> Biller: submitPayment(paymentId, billDetails)
+activate Biller
+
+alt Biller definitively refuses payment
+
+    Biller --> BI: paymentDeclined(reason)
+    deactivate Biller
+
+    BI --> PP: reportPaymentFailure(paymentId, reason)
+    deactivate BI
+
+    PP -> PP: transition(SentToBiller, Failed)
+
+    PP -> AW: releaseHeldAmount(paymentId, amount)
+    activate AW
+
+    AW -> WL: recordHoldRelease(paymentId, amount)
+    activate WL
+
+    WL --> AW: ledgerEntryRecorded(entryId)
+    deactivate WL
+
+    AW --> PP: holdReleased(entryId)
+    deactivate AW
+
+    PP -> PP: transition(Failed, Refunded)
+
+    PP -> NS: sendRefundNotification(paymentId, amount)
+    activate NS
+
+    NS -> Customer: sendSMS(refundConfirmation)
+    NS --> PP: smsAccepted()
+
+    NS -> Customer: sendPushNotification(refundConfirmation)
+    NS --> PP: pushNotificationAccepted()
+
+    deactivate NS
+
+else Biller does not respond within 10 seconds
+
+    ... Waiting for 10 seconds ...
+
+    BI -> BI: timeoutAfter10s()
+    deactivate Biller
+
+    BI --> PP: reportTimeout(paymentId)
+    deactivate BI
+
+    PP -> PP: transition(SentToBiller, Unknown)
+
+    note over PP, AW
+    Payment remains Unknown.
+    Held funds remain in the wallet.
+    No automatic refund is allowed.
+    end note
+
+    opt Later callback, retry, or reconciliation
+
+        BI -> PP: reportFinalPaymentOutcome(paymentId, outcome)
+        activate BI
+        deactivate BI
+
+        alt Evidence confirms payment was NOT received
+
+            PP -> PP: transition(Unknown, Failed)
+
+            PP -> AW: releaseHeldAmount(paymentId, amount)
+            activate AW
+
+            AW -> WL: recordHoldRelease(paymentId, amount)
+            activate WL
+
+            WL --> AW: ledgerEntryRecorded(entryId)
+            deactivate WL
+
+            AW --> PP: holdReleased(entryId)
+            deactivate AW
+
+            PP -> PP: transition(Failed, Refunded)
+
+            PP -> NS: sendRefundNotification(paymentId, amount)
+            activate NS
+
+            NS -> Customer: sendSMS(refundConfirmation)
+            NS --> PP: smsAccepted()
+
+            NS -> Customer: sendPushNotification(refundConfirmation)
+            NS --> PP: pushNotificationAccepted()
+
+            deactivate NS
+
+        else Evidence confirms payment SUCCESS
+
+            PP -> PP: transition(Unknown, Completed)
+
+            note over PP, AW
+            Payment is Completed.
+            No refund is performed.
+            end note
+
+        end
+    end
+end
+
+@enduml
