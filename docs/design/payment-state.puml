@@ -1,0 +1,78 @@
+@startuml
+title Payment Life Cycle - PayLink
+
+hide empty description
+skinparam shadowing false
+skinparam defaultTextAlignment center
+skinparam maxMessageSize 85
+skinparam state {
+  BackgroundColor White
+  BorderColor Black
+  FontSize 13
+}
+
+state Initiated
+state FundsHeld
+state SentToBiller
+state Unknown
+state Completed
+state Failed
+state Rejected
+state Refunded
+
+Initiated : Payment created.
+Initiated : No money moved yet.
+
+FundsHeld : Total (amount + fee) moved from\navailable to held balance.
+
+SentToBiller : Request with unique reference\nsent to the biller.
+
+Unknown : Biller answer not known.
+Unknown : Hold is kept; never refunded automatically.
+
+Completed : Hold finalised as a charge.
+Completed : Fee income and agent commission recorded.
+
+Failed : Biller refused, or no payment found.
+Failed : Hold still to be released.
+
+Rejected : No hold was made.
+
+Refunded : Hold released back to the wallet.
+
+[*] --> Initiated : payment request accepted
+
+Initiated --> FundsHeld : fraud checks pass and\nwallet has enough funds
+Initiated --> Rejected : fraud check fails or\nfunds are insufficient
+
+FundsHeld --> SentToBiller : request sent to biller
+
+SentToBiller --> Completed : biller confirms
+SentToBiller --> Failed : biller refuses
+SentToBiller --> Unknown : no answer within timeout\n(10 s for live billers)
+
+Unknown --> Completed : biller later confirms\n(callback, retry or settlement file)
+Unknown --> Failed : biller later refuses, or\nreconciliation finds no payment
+
+Failed --> Refunded : hold released to wallet
+
+Completed --> [*]
+Rejected --> [*]
+Refunded --> [*]
+
+note right of Unknown
+  While Unknown, the payment is re-queried
+  up to 3 times (after 1, 5 and 15 minutes),
+  then waits for reconciliation.
+  Funds are returned only after the system
+  is sure the biller did not receive the payment.
+end note
+
+note bottom of Completed
+  Completed, Rejected and Refunded are final.
+  No Completed -> Refunded transition exists:
+  refunds of completed payments (FR-27)
+  are a separate workflow (see A-7).
+end note
+
+@enduml
