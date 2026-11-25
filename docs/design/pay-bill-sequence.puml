@@ -1,0 +1,171 @@
+@startuml
+title Pay a Bill - PayLink
+
+autonumber
+hide footbox
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow true
+skinparam maxMessageSize 85
+
+actor Customer
+participant "Notification Service" as NS
+participant "Payment Processing" as PP
+participant "Fees and Commissions" as FC
+participant "Fraud Checks" as FR
+participant "Accounts and Wallet" as AW
+participant "Wallet Ledger" as WL
+participant "Biller Integration" as BI
+participant Biller
+
+== Step 1: Login and limits ==
+
+Customer -> PP: requestPayment(authToken)
+PP -> AW: getVerificationLevel(customerId)
+AW --> PP: verificationLevel(basic or verified)
+
+== Steps 2-3: Bill inquiry, fee and total ==
+
+Customer -> PP: inquireBill(serviceId, billReference)
+PP -> BI: inquireBill(serviceId, billReference)
+BI -> Biller: inquiry(billReference)
+Biller --> BI: billAmount
+BI --> PP: billInquiryResult(amount)
+
+PP -> FC: calculateFee(serviceId, amount, today)
+FC --> PP: fee
+
+PP --> Customer: billSummary(amount, fee, total)
+
+== Submit payment ==
+
+Customer -> PP: submitPayment(idempotencyKey, serviceId, billReference, amount)
+
+alt Idempotency key already used
+    PP --> Customer: originalPaymentResult(paymentId, state)
+    note right of PP
+    No new payment and no second charge.
+    The flow ends here.
+    end note
+else New idempotency key
+    PP -> PP: createPayment()
+    note over PP
+    Payment state = Initiated
+    end note
+
+    == Step 4: Fraud checks ==
+
+    PP -> FR: runChecks(customerId, total, verificationLevel)
+    FR -> FR: checkBlockedAccount()
+    FR -> FR: checkDailyLimit()
+    FR -> FR: checkVelocity()
+    FR --> PP: checkResult(passed or rejectionReason)
+
+    alt A fraud check fails
+        PP -> PP: transition(Initiated, Rejected)
+        PP --> Customer: paymentRejected(reason)
+        note right of PP
+        No hold was made and the biller was not called.
+        end note
+    else Fraud checks pass
+
+        == Step 5: Hold the money ==
+
+        PP -> AW: holdFunds(paymentId, total)
+        AW -> WL: recordHold(paymentId, total)
+        WL --> AW: ledgerEntryRecorded(entryId)
+        AW --> PP: holdResult(held or insufficientFunds)
+
+        alt Wallet has insufficient funds
+            PP -> PP: transition(Initiated, Rejected)
+            PP --> Customer: paymentRejected(insufficientFunds)
+        else Funds held
+            PP -> PP: transition(Initiated, FundsHeld)
+
+            == Step 6: Call the biller ==
+
+            PP -> PP: transition(FundsHeld, SentToBiller)
+            PP -> BI: sendPaymentRequest(paymentId, billDetails)
+            BI -> Biller: submitPayment(paymentId, billDetails)
+
+            alt Step 7: Biller confirms payment
+                Biller --> BI: paymentConfirmed()
+                BI --> PP: reportPaymentSuccess(paymentId)
+                PP -> PP: transition(SentToBiller, Completed)
+
+                PP -> AW: finalizeHold(paymentId, total)
+                AW -> WL: recordCharge(paymentId, total)
+                WL --> AW: ledgerEntryRecorded(entryId)
+                AW --> PP: chargeRecorded(entryId)
+
+                PP -> AW: creditFeeIncome(paymentId, fee)
+                AW -> WL: recordFeeIncome(paymentId, fee)
+                WL --> AW: ledgerEntryRecorded(entryId)
+                AW --> PP: feeIncomeRecorded(entryId)
+
+                opt Payment made at an agent terminal
+                    PP -> FC: calculateCommission(fee)
+                    FC --> PP: commission
+                    PP -> AW: creditAgentCommission(agentId, commission)
+                    AW -> WL: recordCommission(paymentId, commission)
+                    WL --> AW: ledgerEntryRecorded(entryId)
+                    AW --> PP: commissionRecorded(entryId)
+                end
+
+                == Step 8: Receipt ==
+
+                PP -> NS: sendPaymentNotification(paymentId, completed)
+                NS -> Customer: sendSMS(paymentReceipt)
+                NS -> Customer: sendPushNotification(paymentReceipt)
+                PP --> Customer: paymentCompleted(paymentId)
+
+                note over NS
+                A failed SMS is retried 3 times, then marked undelivered.
+                The payment stays Completed either way.
+                end note
+
+            else Biller refuses payment
+                Biller --> BI: paymentDeclined(reason)
+                BI --> PP: reportPaymentFailure(paymentId, reason)
+                PP -> PP: transition(SentToBiller, Failed)
+
+                PP -> AW: releaseHeldAmount(paymentId, total)
+                AW -> WL: recordHoldRelease(paymentId, total)
+                WL --> AW: ledgerEntryRecorded(entryId)
+                AW --> PP: holdReleased(entryId)
+                PP -> PP: transition(Failed, Refunded)
+
+                PP -> NS: sendPaymentNotification(paymentId, failed, reason)
+                NS -> Customer: sendSMS(failureReason)
+                NS -> Customer: sendPushNotification(failureReason)
+                PP --> Customer: paymentFailed(paymentId, reason)
+
+                note right of PP
+                Detailed in refund-sequence.puml.
+                end note
+
+            else Biller does not respond within 10 seconds
+                ... Waiting for 10 seconds ...
+                BI -> BI: timeoutAfter10s()
+                BI --> PP: reportTimeout(paymentId)
+                PP -> PP: transition(SentToBiller, Unknown)
+
+                PP -> NS: sendPaymentNotification(paymentId, processing)
+                NS -> Customer: sendSMS(paymentBeingProcessed)
+                NS -> Customer: sendPushNotification(paymentBeingProcessed)
+                PP --> Customer: paymentProcessing(paymentId)
+
+                note over PP, AW
+                Held funds remain held. No automatic refund.
+                Re-queried after 1, 5 and 15 minutes, then by reconciliation.
+                Resolution is shown in refund-sequence.puml.
+                end note
+            end
+        end
+    end
+end
+
+note over Customer, Biller
+Step 9 (night reconciliation) is a separate nightly flow and is not part of this diagram.
+end note
+
+@enduml
