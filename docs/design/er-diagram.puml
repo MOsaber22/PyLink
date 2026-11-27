@@ -36,10 +36,20 @@ entity "wallets" as wallets {
   created_at : TIMESTAMP
 }
 
+entity "platform_accounts" as platform_accounts {
+  * platform_account_id : BIGINT <<PK>>
+  --
+  account_name : VARCHAR(100) <<UQ>>
+  account_type : VARCHAR(30)
+  currency : CHAR(3)
+  created_at : TIMESTAMP
+}
+
 entity "ledger_entries" as ledger {
   * ledger_entry_id : BIGINT <<PK>>
   --
-  wallet_id : BIGINT <<FK>>
+  wallet_id : BIGINT <<FK, NULL>>
+  platform_account_id : BIGINT <<FK, NULL>>
   entry_type : VARCHAR(30)
   amount : DECIMAL(12,2)
   source_type : VARCHAR(30)
@@ -184,7 +194,7 @@ entity "commissions" as commissions {
 entity "limit_rules" as limit_rules {
   * limit_rule_id : BIGINT <<PK>>
   --
-  verification_level : VARCHAR(20)
+  verification_level : VARCHAR(20) <<UQ>>
   daily_limit : DECIMAL(12,2)
   min_payment_amount : DECIMAL(12,2)
   max_payment_amount : DECIMAL(12,2)
@@ -251,7 +261,8 @@ entity "reconciliation_discrepancies" as discrepancies {
 
 ' Core account and wallet relationships
 users ||--|| wallets : owns
-wallets ||--o{ ledger : records
+wallets ||--o{ ledger : records wallet entries
+platform_accounts ||--o{ ledger : records platform entries
 wallets ||--o{ holds : reserves
 wallets ||--o{ topups : receives
 users ||--o{ topups : initiates
@@ -279,7 +290,7 @@ payments ||--o| commissions : generates
 users ||--o{ commissions : agent_earns
 
 ' Limits, notifications, audit
-users }o--o{ limit_rules : governed_by
+' Limit rule is selected by users.verification_level; no assignment/junction table is needed.
 payments ||--o{ notifications : triggers
 users ||--o{ notifications : receives
 users o|--o{ audit_logs : performs
@@ -294,8 +305,17 @@ note right of ledger
   Balance is derived from ledger entries;
   do not treat a stored balance as the
   source of truth.
-  source_type/source_id identifies the
-  business event that caused the entry.
+  Each entry belongs to exactly one account:
+  either wallet_id or platform_account_id,
+  never both. source_type/source_id identifies
+  the business event that caused the entry.
+end note
+
+note right of platform_accounts
+  PayLink's service-fee income is credited
+  here, not to the customer's wallet.
+  Agent commission remains a separate credit
+  to the agent's wallet.
 end note
 
 note bottom of users
@@ -313,9 +333,10 @@ note bottom of bills
 end note
 
 note bottom of limit_rules
-  The user-to-limit rule association is
-  based on verification level. The rule
-  values are configurable, as required.
+  verification_level is unique in this
+  configuration table. A user's matching
+  verification_level selects the active rule;
+  no user-rule junction table is required.
 end note
 
 @enduml

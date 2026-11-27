@@ -172,6 +172,8 @@ class FeeRule {
   -ruleId: String
   -ruleType: FeeRuleType
   -configuration: String
+  -effectiveFrom: DateTime
+  -effectiveTo: DateTime
   +calculateFee()
 }
 
@@ -189,12 +191,20 @@ class Commission {
   -createdAt: DateTime
 }
 
-Service "1" --> "1" FeeRule : uses
+Service "1" --> "0..*" FeeRule : has effective-dated rules
 Biller "1" --> "0..*" Promotion : selected for
 Payment "1" --> "0..1" Commission : generates
 Agent "1" --> "0..*" Commission : earns
 Commission "1" --> "0..1" LedgerEntry : credits wallet
 Payment "1" --> "0..*" LedgerEntry : financial movements
+
+class PayLinkAccount {
+  -accountId: String
+  -accountName: String
+  +recordFeeIncome()
+}
+PayLinkAccount "1" *-- "0..*" LedgerEntry : records platform entries
+Payment ..> PayLinkAccount : allocates service-fee income
 
 ' =========================
 ' Notifications and auditing
@@ -237,7 +247,13 @@ class LimitRule {
 }
 
 Admin ..> LimitRule : manages
-Customer ..> LimitRule : subject to
+Customer ..> LimitRule : selects by verificationLevel
+note right of LimitRule
+  A customer's verificationLevel
+  selects the matching active rule.
+  This is configuration lookup,
+  not a separately assigned relationship.
+end note
 
 ' =========================
 ' Reconciliation

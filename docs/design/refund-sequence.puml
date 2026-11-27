@@ -1,5 +1,5 @@
 @startuml
-title Refund a Failed Payment - PayLink
+title Failed-Payment Hold Release (Refunded State) - PayLink
 
 autonumber
 hide footbox
@@ -16,9 +16,14 @@ participant "Biller Integration" as BI
 participant Biller
 
 note over PP, AW
-Precondition:
-Payment state = SentToBiller
-Amount is already held in the wallet.
+Scope: failed-payment recovery only.
+Precondition: Payment state = SentToBiller;
+the payment total is already held in the wallet.
+A definitive failure releases that hold and the
+payment lifecycle moves Failed -> Refunded.
+This is NOT the separate US-27 request to refund
+an already Completed payment, which requires
+support approval and a separate refund record.
 end note
 
 PP -> BI: sendPaymentRequest(paymentId, billDetails)
@@ -37,10 +42,10 @@ alt Biller definitively refuses payment
 
     PP -> PP: transition(SentToBiller, Failed)
 
-    PP -> AW: releaseHeldAmount(paymentId, amount)
+    PP -> AW: releaseHeldAmount(paymentId, totalAmount)
     activate AW
 
-    AW -> WL: recordHoldRelease(paymentId, amount)
+    AW -> WL: recordHoldRelease(paymentId, totalAmount)
     activate WL
 
     WL --> AW: ledgerEntryRecorded(entryId)
@@ -51,7 +56,13 @@ alt Biller definitively refuses payment
 
     PP -> PP: transition(Failed, Refunded)
 
-    PP -> NS: sendRefundNotification(paymentId, amount)
+    note over PP, WL
+    No new customer refund request is created here.
+    The original held amount is released back to
+    the customer's available wallet balance.
+    end note
+
+    PP -> NS: sendPaymentFailureAndHoldReleaseNotification(paymentId, totalAmount)
     activate NS
 
     NS -> Customer: sendSMS(refundConfirmation)
@@ -90,10 +101,10 @@ else Biller does not respond within 10 seconds
 
             PP -> PP: transition(Unknown, Failed)
 
-            PP -> AW: releaseHeldAmount(paymentId, amount)
+            PP -> AW: releaseHeldAmount(paymentId, totalAmount)
             activate AW
 
-            AW -> WL: recordHoldRelease(paymentId, amount)
+            AW -> WL: recordHoldRelease(paymentId, totalAmount)
             activate WL
 
             WL --> AW: ledgerEntryRecorded(entryId)
@@ -104,7 +115,13 @@ else Biller does not respond within 10 seconds
 
             PP -> PP: transition(Failed, Refunded)
 
-            PP -> NS: sendRefundNotification(paymentId, amount)
+            note over PP, WL
+            No US-27 completed-payment refund request is created.
+            The original hold is released after the biller
+            outcome is confirmed as unsuccessful.
+            end note
+
+            PP -> NS: sendPaymentFailureAndHoldReleaseNotification(paymentId, totalAmount)
             activate NS
 
             NS -> Customer: sendSMS(refundConfirmation)

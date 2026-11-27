@@ -14,6 +14,7 @@ participant "Fees and Commissions" as FC
 participant "Fraud Checks" as FR
 participant "Accounts and Wallet" as AW
 participant "Wallet Ledger" as WL
+participant "PayLink Platform Account" as PLA
 participant "Biller Integration" as BI
 participant Biller
 
@@ -97,10 +98,16 @@ else New idempotency key
                 WL --> AW: ledgerEntryRecorded(entryId)
                 AW --> PP: chargeRecorded(entryId)
 
-                PP -> AW: creditFeeIncome(paymentId, fee)
-                AW -> WL: recordFeeIncome(paymentId, fee)
-                WL --> AW: ledgerEntryRecorded(entryId)
-                AW --> PP: feeIncomeRecorded(entryId)
+                PP -> PLA: creditServiceFeeIncome(paymentId, fee)
+                PLA -> WL: recordPlatformFeeIncome(paymentId, fee)
+                WL --> PLA: ledgerEntryRecorded(entryId)
+                PLA --> PP: feeIncomeRecorded(entryId)
+
+                note over AW, PLA
+                The customer wallet is charged billAmount + serviceFee.
+                The service-fee portion is allocated to PayLink's
+                platform account; it is not credited to the customer.
+                end note
 
                 opt Payment made at an agent terminal
                     PP -> FC: calculateCommission(fee)
