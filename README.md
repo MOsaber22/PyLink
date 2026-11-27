@@ -94,7 +94,7 @@ The Phase 1 design targets a layered or hexagonal modular monolith. Planned modu
 ### Run Locally
 1. **Clone the repository:**
    ```bash
-   git clone [https://github.com/MOsaber22/PyLink.git](https://github.com/MOsaber22/PyLink.git)
+   git clone https://github.com/MOsaber22/PyLink.git
    cd PyLink
    ```
 
@@ -122,6 +122,12 @@ cp .env.example .env
 - **Check running containers:** `docker compose ps`
 - **View container logs:** `docker compose logs -f`
 - **Stop containers:** `docker compose down`
+
+## Financial and refund modeling notes
+
+- The service fee is included in the amount held from the customer. On successful payment, the customer wallet is charged the full payment total; the fee portion is recorded as PayLink fee income in the platform account, not credited back to the customer wallet. Agent commission is a separate credit to the agent wallet.
+- A failed biller payment releases the existing hold. The payment lifecycle may label the outcome `Refunded`, but this is a failed-payment recovery and is not the same workflow as a customer-requested refund of an already `Completed` payment. The latter is a separate request that requires support approval under US-27.
+- The ER design uses one `users` table for the user roles (single-table role mapping). Each user has one wallet. A customer's `verification_level` selects the applicable limit rule; it is not a separate many-to-many assignment.
 
 ## Using AI responsibly
 
