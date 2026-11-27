@@ -1,6 +1,6 @@
 # PayLink Requirements Pack
 
-**Version:** Phase 1 draft  
+**Version:** Phase 1 – Final  
 **Project:** PayLink bill-payment and digital-wallet backend  
 **Source of truth:** *PayLink Year Work Project - Student Brief*
 
@@ -308,20 +308,20 @@ These requirements inform architecture and later phases; they do not change the 
 
 ## 7. Ambiguities, questions, and decisions
 
-The brief supplies the fixed money rules, biller behaviors, and payment transitions. The following implementation details remain open; the team should ask in lab/course channels, record the decision, and update stories/diagrams if needed.
+The brief supplies the fixed money rules, biller behaviors, and payment transitions. The items below are implementation details that the brief does not fully specify. They do not change or override any source requirement. The team will finalize implementation choices during detailed design; items needing course interpretation should be confirmed with the instructor/TA. Until then, the status is explicitly deferred rather than treated as a new requirement.
 
 | ID | Ambiguity / question | Current decision or status |
 |---|---|---|
-| A-1 | Which registration fields and proof/validation steps are required for basic and verified accounts? | Open; brief defines levels and limits but not identity data or verification procedure. |
-| A-2 | What authentication and role authorization protect customer, agent, admin, and support endpoints? | Open; select and document in the technical design. |
-| A-3 | What exact request/response contract should the simulated card and agent-cash top-up flows use? | Open; brief specifies the methods but not their external simulator API. |
-| A-4 | What transaction-history fields, sort order, and date/pagination filters are required? | Open; FR-3 requires history but does not define the presentation/query contract. |
-| A-5 | Is the customer fee promotion applied before or after any biller-specific amount validation, and how are start/end boundaries interpreted? | Source-defined: one chosen biller, configurable start/end dates, zero fee during period. Boundary inclusivity should be confirmed. |
-| A-6 | What are exact biller-specific request/response fields, signature rules, callback authentication, and error-code mappings? | Open; protocols and high-level behaviors are defined, full schemas are not included in the brief. |
-| A-7 | How should refunds of completed payments be represented without adding an unapproved transition to the Section 2.5 payment state machine? | Open; FR-27 is Could and says support approves. Model as a separate refund request/ledger movement unless course staff directs otherwise. |
-| A-8 | Which roles may view audit records and what retention period applies? | Open; brief mandates audit records but does not define access or retention policy. |
-| A-9 | How should daily limits count Unknown payments, and when are held funds included in daily totals? | Open; limits are fixed, but the counting rule for unresolved payments is not stated. |
-| A-10 | What timezone and exact daily cutoff define a “day” for daily limits and reconciliation? | Open; project is Egypt-based, but the brief does not define a cutoff/timezone. |
+| A-1 | Which registration fields and proof/validation steps are required for basic and verified accounts? | Deferred to detailed design; confirm the accepted identity fields and verification procedure with the instructor/TA before implementation. |
+| A-2 | What authentication and role authorization protect customer, agent, admin, and support endpoints? | Deferred to detailed design; select the authentication mechanism and role-permission matrix, then document them before implementing protected endpoints. |
+| A-3 | What exact request/response contract should the simulated card and agent-cash top-up flows use? | Deferred to integration design; define and document the simulated card and agent-cash request/response contracts before implementation. |
+| A-4 | What transaction-history fields, sort order, and date/pagination filters are required? | Deferred to API design; define the displayed fields, ordering, pagination, and filters in the API specification. |
+| A-5 | Is the customer fee promotion applied before or after any biller-specific amount validation, and how are start/end boundaries interpreted? | Fixed by source: one selected biller has a zero fee during the configured period. Deferred clarification: confirm whether the start and end instants are inclusive; record the agreed boundary rule. |
+| A-6 | What are exact biller-specific request/response fields, signature rules, callback authentication, and error-code mappings? | Deferred to integration design; define each biller's field schemas, error mappings, and callback authentication while preserving the protocols and behaviors specified in the brief. |
+| A-7 | How should refunds of completed payments be represented without adding an unapproved transition to the Section 2.5 payment state machine? | Provisional design decision: model the request/approval as a separate refund workflow and ledger movement; do not add a Completed-to-Refunded transition to the required payment state machine unless the instructor/TA explicitly approves it. |
+| A-8 | Which roles may view audit records and what retention period applies? | Deferred to security/design review; define audit-record viewing permissions and retention policy, then document them before implementation. |
+| A-9 | How should daily limits count Unknown payments, and when are held funds included in daily totals? | Deferred clarification; propose counting held/Unknown payments against the daily limit to avoid overspending, but confirm this interpretation with the instructor/TA before implementation. |
+| A-10 | What timezone and exact daily cutoff define a “day” for daily limits and reconciliation? | Proposed project convention: use Africa/Cairo local time for daily limits and reconciliation; confirm the daily cutoff with the instructor/TA and document the final rule. |
 
 ## 8. Traceability and review checklist
 
@@ -335,4 +335,4 @@ The brief supplies the fixed money rules, biller behaviors, and payment transiti
 | Notifications and administration: FR-22 to FR-25 | US-22 to US-25 |
 | Reconciliation and optional reporting/refunds: FR-26 to FR-28 | US-26 to US-28 |
 
-**Before tagging Phase 1:** confirm FR-1 to FR-28 and their source priorities are preserved; every story has Given/When/Then criteria; open questions have recorded decisions; the six NFR targets have planned test/report evidence; all six required diagrams agree with this pack and have editable source in `docs/design/`; and this requirements pack is present as both Markdown and PDF.
+**Before tagging Phase 1:** confirm FR-1 to FR-28 and their source priorities are preserved; every story has Given/When/Then criteria; deferred implementation questions have an owner and are resolved or explicitly carried into the next phase; any proposed interpretation requiring instructor approval is confirmed; the six NFR targets have planned test/report evidence; all six required diagrams agree with this pack and have editable source in `docs/design/`; and this requirements pack is present as both Markdown and PDF.
