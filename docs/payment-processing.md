@@ -1,6 +1,6 @@
 # Payment Processing
 
-The first runnable flow uses an in-process ElectroCo simulator that quotes EGP 50.00. The adapter interface is ready for the separate Biller Integration module.
+The runnable flow uses the separate ElectroCo HTTP mock, which quotes EGP 50.00. Start the mocks with the [Biller Integration handoff](biller-integration.md).
 
 ## Try one payment
 
@@ -11,7 +11,7 @@ The first runnable flow uses an in-process ElectroCo simulator that quotes EGP 5
 
 An agent can include a customer ID in the quote request. The customer reviews it with `GET /payments/quotes/{quote_id}` and approves the total with `POST /payments/quotes/{quote_id}/approve` before the agent submits it. Support and admin accounts can see transitions and money movements via `GET /support/payments/{reference}` and apply or lift account restrictions via `PUT /support/accounts/{user_id}/restriction`.
 
-The second Alembic revision adds quotes, payments, state history, settlements, and an outbox. Apply it locally with `python -m alembic upgrade head` before running the updated API. Run `python -m pytest -v` with `TEST_DATABASE_URL` configured against PostgreSQL for the integration tests.
+Apply the latest Alembic revisions with `python -m alembic upgrade head` before running the updated API. Run `python -m pytest -v` with `TEST_DATABASE_URL` configured against PostgreSQL for the integration tests.
 
 ## Payment consistency
 
@@ -23,7 +23,7 @@ The second Alembic revision adds quotes, payments, state history, settlements, a
 
 ## Integration contracts
 
-- **Biller Integration:** Implement `BillerGateway` and replace the FastAPI dependency `get_biller_gateway`. Map inquiry results to a service type and exact bill amount. Honor the supplied timeout. Return `accepted` for a pending acknowledgement. Send trusted callback, retry, or reconciliation evidence to `apply_biller_result` within a database transaction. Pass the stable PayLink payment reference on every biller call. A process crash after committing the hold can leave a payment in `SentToBiller`. Re-query using the original reference before taking another action. The status scheduler and callback authentication belong to the adapter work.
+- **Biller Integration:** `get_biller_gateway` now uses the catalog-backed HTTP adapters. Trusted callback and retry evidence goes through `apply_biller_result`, using the same PayLink reference as the initial call. The retry worker also re-queries stale `SentToBiller` payments, such as those awaiting a callback.
 - **Notifications and Reconciliation:** Poll `payment_events` where `published_at` is null. Join through the transition to the payment, use the event ID for deduplication, and mark publication after the broker accepts it. The events cover `Unknown`, `Completed`, and `Refunded`. The outbox commits with payment and wallet updates. The dispatcher and consumers belong to the event integration work.
 - **Testing:** The PostgreSQL API tests exercise duplicate requests, a duplicate arriving while the first adapter call is in progress, timeout and release, fee and commission postings, fraud limits, and role checks.
 

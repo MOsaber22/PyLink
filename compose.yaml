@@ -1,5 +1,12 @@
-services:
+x-postgres-url: &postgres-url postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+x-biller-urls: &biller-urls
+  PAYLINK_ELECTROCO_URL: http://electroco:8000
+  PAYLINK_AQUACO_URL: http://aquaco:8000
+  PAYLINK_TOPUPNET_URL: http://topupnet:8000
+  ELECTROCO_API_VERSION: ${ELECTROCO_API_VERSION:-v2}
+  ELECTROCO_SIGNING_SECRET: ${ELECTROCO_SIGNING_SECRET:?Set ELECTROCO_SIGNING_SECRET in .env}
 
+services:
   api:
     build: .
     command: ["sh", "-c", "alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port 8000"]
@@ -7,10 +14,50 @@ services:
       - "127.0.0.1:8000:8000"
 
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      <<: *biller-urls
+      DATABASE_URL: *postgres-url
+      TOPUPNET_CALLBACK_SECRET: ${TOPUPNET_CALLBACK_SECRET:?Set TOPUPNET_CALLBACK_SECRET in .env}
 
     depends_on:
       db:
+        condition: service_healthy
+      electroco:
+        condition: service_started
+      aquaco:
+        condition: service_started
+      topupnet:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/db', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  electroco:
+    build: .
+    command: ["uvicorn", "biller_mocks.electroco:app", "--host", "0.0.0.0"]
+    environment:
+      ELECTROCO_SIGNING_SECRET: ${ELECTROCO_SIGNING_SECRET:?Set ELECTROCO_SIGNING_SECRET in .env}
+
+  aquaco:
+    build: .
+    command: ["uvicorn", "biller_mocks.aquaco:app", "--host", "0.0.0.0"]
+
+  topupnet:
+    build: .
+    command: ["uvicorn", "biller_mocks.topupnet:app", "--host", "0.0.0.0"]
+    environment:
+      TOPUPNET_CALLBACK_SECRET: ${TOPUPNET_CALLBACK_SECRET:?Set TOPUPNET_CALLBACK_SECRET in .env}
+      TOPUPNET_CALLBACK_URL: http://api:8000/billers/topupnet/callback
+
+  biller-retry:
+    build: .
+    command: ["python", "-m", "biller_integration.retry"]
+    environment:
+      <<: *biller-urls
+      DATABASE_URL: *postgres-url
+    depends_on:
+      api:
         condition: service_healthy
 
   db:

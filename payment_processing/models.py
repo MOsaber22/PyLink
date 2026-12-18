@@ -25,6 +25,7 @@ class PaymentQuote(Base):
     customer_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"))
     actor_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"))
     biller: Mapped[str] = mapped_column(String(40))
+    service_code: Mapped[str | None] = mapped_column(String(40))
     bill_reference: Mapped[str] = mapped_column(String(120))
     bill_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     fee: Mapped[Decimal] = mapped_column(Numeric(12, 2))

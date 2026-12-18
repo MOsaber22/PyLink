@@ -30,6 +30,9 @@ class QuoteInput(BaseModel):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)
     ]
     bill_reference: Reference
+    service_code: (
+        Annotated[str, StringConstraints(min_length=1, max_length=40)] | None
+    ) = None
     customer_id: Annotated[int, Field(gt=0)] | None = None
 
 
@@ -38,6 +41,7 @@ class QuoteView(BaseModel):
 
     quote_id: int
     biller: str
+    service_code: str | None
     bill_reference: str
     bill_amount: Decimal
     fee: Decimal
@@ -120,6 +124,7 @@ def create_quote(
             customer_id=customer_id,
             biller=body.biller,
             bill_reference=body.bill_reference,
+            service_code=body.service_code,
             policy=policy,
             gateway=gateway,
         )

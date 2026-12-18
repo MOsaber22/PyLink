@@ -4,6 +4,7 @@ from alembic import context
 from sqlalchemy import create_engine, pool
 
 from accounts_wallet import models as accounts_models  # noqa: F401
+from biller_integration import models as biller_models  # noqa: F401
 from database import Base
 from payment_processing import models as payment_models  # noqa: F401
 

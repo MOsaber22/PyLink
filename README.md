@@ -8,7 +8,7 @@ The project focuses on safe money movement, clear payment status, modular biller
 
 **Selected stack:** Python 3, FastAPI, and PostgreSQL.
 
-**Current milestone:** Phase 2 Accounts and Wallet and Payment Processing are connected. The API can quote and pay a simulated ElectroCo bill, apply limits and fees, post wallet movements, and show support the payment history. See the [Accounts and Wallet handoff](docs/accounts-wallet.md) and the [Payment Processing handoff](docs/payment-processing.md).
+**Current milestone:** Accounts and Wallet, Payment Processing, and Biller Integration are connected. The API quotes and pays bills through separate ElectroCo, AquaCo, and TopUpNet mocks. See the [Biller Integration handoff](docs/biller-integration.md) for mock scenarios, Postman requests, and local setup without Docker.
 
 ## Features in scope
 
@@ -99,6 +99,8 @@ From the cloned repository, create `.env` once and start the stack:
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 docker compose up --build -d
 ```
+
+If you already have a Phase 1 or Student 2 `.env`, add your local values for `ELECTROCO_SIGNING_SECRET` and `TOPUPNET_CALLBACK_SECRET` from the updated `.env.example`. Keep your existing PostgreSQL connection settings.
 
 On Linux or macOS, use `test -f .env || cp .env.example .env` for the first command. Compose starts PostgreSQL, waits for it to be healthy, and applies Alembic migrations before starting the API. If you already used Phase 1 Compose, keep the same credentials for the existing PostgreSQL volume.
 

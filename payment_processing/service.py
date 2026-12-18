@@ -134,6 +134,7 @@ def quote_payment(
     bill_reference: str,
     policy: PaymentPolicy,
     gateway: BillerGateway,
+    service_code: str | None = None,
 ) -> PaymentQuote:
     customer = session.get(User, customer_id)
     if customer is None or customer.role != "customer":
@@ -142,6 +143,7 @@ def quote_payment(
         biller=biller,
         bill_reference=bill_reference,
         timeout_seconds=policy.timeout_seconds,
+        service_code=service_code,
     )
     amount = bill.amount
     if not isinstance(amount, Decimal) or not amount.is_finite() or amount <= 0:
@@ -158,6 +160,7 @@ def quote_payment(
         customer_id=customer_id,
         actor_id=actor.user_id,
         biller=biller,
+        service_code=bill.service_code,
         bill_reference=bill_reference,
         bill_amount=to_piasters(amount),
         fee=fee,
@@ -218,6 +221,7 @@ def submit_payment(
     ):
         raise Conflict("Payment quote already used")
 
+    gateway.validate_payment(biller=quote.biller, service_code=quote.service_code)
     payment = Payment(
         quote=quote,
         customer_id=customer.user_id,
