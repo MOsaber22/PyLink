@@ -18,13 +18,15 @@ def pay_bill(
     quote = response.json()
     body = {"quote_id": quote["quote_id"], "confirmed_total": quote["total"]}
     headers = {"Idempotency-Key": key}
-    response = client.post("/payments", json=body, headers=headers)
-    response.raise_for_status()
-    result = {"payment": response.json()}
+
+    def submit():
+        reply = client.post("/payments", json=body, headers=headers)
+        reply.raise_for_status()
+        return reply.json()
+
+    result = {"payment": submit()}
     if repeat:
-        response = client.post("/payments", json=body, headers=headers)
-        response.raise_for_status()
-        result["repeat"] = response.json()
+        result["repeat"] = submit()
         result["same_payment"] = (
             result["payment"]["reference"] == result["repeat"]["reference"]
         )
