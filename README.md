@@ -8,7 +8,7 @@ The project focuses on safe money movement, clear payment status, modular biller
 
 **Selected stack:** Python 3, FastAPI, and PostgreSQL.
 
-**Current milestone (Phase 1 completed):** Requirements pack, all six UML/ER design diagrams, prompt log, Docker & Docker Compose foundation (FastAPI health checks + PostgreSQL), and GitHub Actions CI workflow (lint, unit tests, and Docker image build) are in place.
+**Current milestone:** The Phase 1 design and infrastructure are in place. Phase 2 Accounts and Wallet includes registration, role-protected verification and top-ups, ledger-derived balances, transaction history, and a wallet interface for Payment Processing. See the [Accounts and Wallet handoff](docs/accounts-wallet.md) for the API and transaction contract.
 
 ## Features in scope
 
@@ -91,32 +91,24 @@ The Phase 1 design targets a layered or hexagonal modular monolith. Planned modu
 ### Prerequisites
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and running.
 
-### Run Locally
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/MOsaber22/PyLink.git
-   cd PyLink
-   ```
+### Run locally
 
-2. **Create the environment file:**
-   - **Windows (CMD / PowerShell):**
-```bash
-copy .env.example .env
-```
-   - **Linux / macOS:**
-```bash
-cp .env.example .env
+From the cloned repository, create `.env` once and start the stack:
+
+```powershell
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+docker compose up --build -d
 ```
 
-3. **Build and start the application and database:**
-   ```bash
-   docker compose up --build -d
-   ```
+On Linux or macOS, use `test -f .env || cp .env.example .env` for the first command. Compose starts PostgreSQL, waits for it to be healthy, and applies Alembic migrations before starting the API. If you already used Phase 1 Compose, keep the same credentials for the existing PostgreSQL volume.
 
 ### Verify the Setup
 - **API Health Check:** `http://localhost:8000/health` → `{"status": "ok"}`
 - **Database Health Check:** `http://localhost:8000/health/db` → `{"status": "ok", "database": "connected"}`
 - **Interactive API Docs:** `http://localhost:8000/docs`
+- **Current migration:** `docker compose exec api alembic current`
+
+In Swagger, register a customer at `POST /accounts/register`, then use **Authorize** with the customer's email and password. Use `POST /wallet/top-ups/card` with `{"amount":"100.00","reference":"demo-top-up-1"}` and check `GET /wallet` and `GET /wallet/transactions`. The API uses HTTP Basic for the localhost demo. Use test credentials only.
 
 ### Useful Commands
 - **Check running containers:** `docker compose ps`

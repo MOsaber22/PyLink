@@ -7,7 +7,9 @@ COPY requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY main.py ./main.py
+COPY main.py database.py alembic.ini ./
+COPY accounts_wallet/ ./accounts_wallet/
+COPY migrations/ ./migrations/
 
 EXPOSE 8000
 

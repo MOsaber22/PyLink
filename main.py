@@ -1,9 +1,28 @@
 import os
 
-import psycopg
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from accounts_wallet.api import account_wallet_error, router
+from accounts_wallet.errors import AccountWalletError
+from database import get_engine
 
 app = FastAPI(title="PayLink API")
+app.include_router(router)
+app.add_exception_handler(AccountWalletError, account_wallet_error)
+
+
+@app.exception_handler(RequestValidationError)
+def request_validation_error(
+    _request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    errors = [
+        {key: error[key] for key in ("loc", "msg", "type")} for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 
 @app.get("/")
@@ -18,25 +37,16 @@ def health():
 
 @app.get("/health/db")
 def database_health():
-    database_url = os.getenv("DATABASE_URL")
-
-    if not database_url:
-        raise HTTPException(
-            status_code=503,
-            detail="Database URL is not configured"
-        )
+    if not os.getenv("DATABASE_URL"):
+        raise HTTPException(status_code=503, detail="Database URL is not configured")
 
     try:
-        with psycopg.connect(database_url, connect_timeout=3) as conn:
-            conn.execute("SELECT 1")
+        with get_engine().connect() as connection:
+            connection.execute(text("SELECT 1"))
 
-        return {
-            "status": "ok",
-            "database": "connected"
-        }
+        return {"status": "ok", "database": "connected"}
 
-    except psycopg.Error:
+    except SQLAlchemyError as exc:
         raise HTTPException(
-            status_code=503,
-            detail="Database connection failed"
-        )
+            status_code=503, detail="Database connection failed"
+        ) from exc
