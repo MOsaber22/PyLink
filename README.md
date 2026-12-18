@@ -90,34 +90,28 @@ The Phase 1 design targets a layered or hexagonal modular monolith. Planned modu
 
 ## Quick Start (Docker)
 
-### Prerequisites
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed and running.
+With Docker Compose running, open a terminal in a fresh checkout and run these two commands on Windows, macOS, or Linux:
 
-### Run locally
-
-From the cloned repository, create `.env` once and start the stack:
-
-```powershell
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-docker compose up --build -d
+```text
+docker compose --env-file .env.example up --build --detach --wait
+docker compose --env-file .env.example ps
 ```
 
-If you already have a Phase 1 or Student 2 `.env`, add your local values for `ELECTROCO_SIGNING_SECRET` and `TOPUPNET_CALLBACK_SECRET` from the updated `.env.example`. Keep your existing PostgreSQL connection settings.
+Compose applies the migrations and starts the API, database, three biller mocks, and follow-up workers. Open [Swagger UI](http://127.0.0.1:8000/docs) or check [database health](http://127.0.0.1:8000/health/db).
 
-On Linux or macOS, use `test -f .env || cp .env.example .env` for the first command. Compose starts PostgreSQL, waits for it to be healthy, and applies Alembic migrations before starting the API. If you already used Phase 1 Compose, keep the same credentials for the existing PostgreSQL volume.
+The example configuration is for the local demo. If this checkout already has a database volume and a working `.env`, use `--env-file .env` in both commands to keep its PostgreSQL credentials. Set `ELECTROCO_SIGNING_SECRET` and `TOPUPNET_CALLBACK_SECRET` in that file if they are missing. See the [deployment guide](docs/local-deployment.md) for your own environment values and the Windows setup without Docker.
 
 ### Verify the Setup
 - **API Health Check:** `http://localhost:8000/health` → `{"status": "ok"}`
 - **Database Health Check:** `http://localhost:8000/health/db` → `{"status": "ok", "database": "connected"}`
 - **Interactive API Docs:** `http://localhost:8000/docs`
-- **Current migration:** `docker compose exec api alembic current`
+- **Current migration:** `docker compose --env-file .env.example exec api alembic current`
 
 In Swagger, register a customer at `POST /accounts/register`, then use **Authorize** with the customer's email and password. Use `POST /wallet/top-ups/card` with `{"amount":"100.00","reference":"demo-top-up-1"}` and check `GET /wallet` and `GET /wallet/transactions`. The API uses HTTP Basic for the localhost demo. Use test credentials only.
 
 ### Useful Commands
-- **Check running containers:** `docker compose ps`
-- **View container logs:** `docker compose logs -f`
-- **Stop containers:** `docker compose down`
+- **View container logs:** `docker compose --env-file .env.example logs -f`
+- **Stop containers:** `docker compose --env-file .env.example down`
 
 ## Financial and refund modeling notes
 
