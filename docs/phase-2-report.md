@@ -8,9 +8,9 @@ PayLink is a wallet-funded bill payment backend built with Python 3.12, FastAPI,
 | --- | --- |
 | Documented interface and schema | 33 OpenAPI operations and 20 PostgreSQL application tables |
 | Functional correctness | 25 tests passed, including all eight specified hard cases |
-| Application line coverage | 88.72% across Accounts and Wallet, Payment Processing, Biller Integration, and Payment Follow-up |
+| Application line coverage | 88.69% across Accounts and Wallet, Payment Processing, Biller Integration, and Payment Follow-up |
 | Tested billers | ElectroCo REST/JSON with signed v2, AquaCo XML, and TopUpNet REST with signed asynchronous callbacks |
-| Throughput | 44.93 completed payments/s locally and 31.48/s in hosted Compose, over 60 seconds. Target: 100/s. |
+| Throughput | 115.53 completed ElectroCo v2 payments/s on native Windows over 60 seconds. All six ten-second intervals exceeded 100/s. |
 
 ### Release status
 
@@ -42,7 +42,7 @@ The modular monolith keeps Wallet and Payment Processing within one PostgreSQL t
 
 ### Performance
 
-Database commits, provider round trips, and authentication affect payment latency. The hold commits before the network call. Reusable bearer sessions move password verification outside the timed payment path, and API workers reuse provider connections. The original 60-second Basic Auth run completed 436 payments (7.27/s). With bearer sessions and 7,200 offered payments per minute, one local API worker completed 2,231 (37.18/s), four local workers completed 2,696 (44.93/s), and four hosted Compose workers completed 1,889 (31.48/s). Hosted CI reported 5,283 starts skipped by the bounded queue and 28 completions after the window. All measured runs missed the 100/s target.
+PostgreSQL routines batch wallet reservations and payment state writes, then batch capture, fees, and the outbox event. The hold still commits before the provider call. A local profile went from about 37 to 14 top-level SQL statements per payment. The optimized run used eight API workers, PostgreSQL 16, the signed ElectroCo v2 HTTP mock, and two follow-up workers on Windows. Of 8,400 offered submissions with pre-created quotes and bearer sessions, 6,932 completed within 60 seconds. The slowest ten-second interval completed 1,054. The generator skipped 1,436 starts and 32 completions arrived after the window. The earlier four-worker hosted Compose run reached 31.48/s before the optimization. Host resources and worker configuration affect throughput.
 
 ### Availability
 
@@ -106,7 +106,7 @@ Student 3's committed integration contains both versions. The provider code, ver
 
 ## Pipeline and deployment comparison
 
-GitHub Actions installs dependencies, lints, runs PostgreSQL-backed tests, exports coverage, and builds a Docker image on pushes and pull requests. A hosted job starts the Compose stack and calls the database health endpoint. On a successful default-branch push, the opt-in deployment job targets a Linux self-hosted runner and records the revision after it passes health checks.
+GitHub Actions installs dependencies, lints, runs PostgreSQL-backed tests, exports coverage, and builds a Docker image on pushes and pull requests. A hosted job starts the Compose stack and calls the database health endpoint. On a successful default-branch push, the opt-in deployment job targets a team runner labeled paylink-deploy and records the revision after it passes health checks. The setup and native Windows commands are in docs/local-deployment.md.
 
 | Option | Cost | Scaling | Risk |
 | --- | --- | --- | --- |

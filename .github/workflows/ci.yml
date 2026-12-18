@@ -91,7 +91,7 @@ jobs:
   deploy-local:
     if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && vars.PAYLINK_LOCAL_DEPLOY_ENABLED == 'true'
     needs: build-test
-    runs-on: [self-hosted, linux, paylink-deploy]
+    runs-on: [self-hosted, paylink-deploy]
     environment: local-deployment
     concurrency:
       group: paylink-local-deployment
@@ -99,4 +99,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Deploy to the team runner
+        shell: bash
         run: bash scripts/deploy-local.sh "${GITHUB_SHA}"

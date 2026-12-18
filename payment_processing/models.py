@@ -65,7 +65,7 @@ class Payment(Base):
     )
     quote: Mapped[PaymentQuote] = relationship()
     history: Mapped[list["PaymentTransition"]] = relationship(
-        order_by="PaymentTransition.transition_id"
+        order_by="PaymentTransition.transition_id", back_populates="payment"
     )
 
 
@@ -81,6 +81,7 @@ class PaymentTransition(Base):
     occurred_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    payment: Mapped[Payment] = relationship(back_populates="history")
 
 
 class PaymentSettlement(Base):
@@ -104,3 +105,4 @@ class PaymentEvent(Base):
         ForeignKey("payment_transitions.transition_id"), unique=True
     )
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    transition: Mapped[PaymentTransition] = relationship()

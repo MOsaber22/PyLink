@@ -11,5 +11,5 @@
 | Notifications and CSV reconciliation | [Payment event consumers](../payment_followup), [PostgreSQL worker setup](payment-followup.md) | [SMS outage, reconciliation, and payment audit tests](../tests/test_payment_followup.py) |
 | OpenAPI and PostgreSQL schema | [FastAPI app](../main.py), [Alembic revisions](../migrations/versions) | Run the app and open `/docs` or `/openapi.json` |
 | Demo client | [Payment CLI](../scripts/paylink_demo.py) | [CLI test](../tests/test_demo_cli.py) |
-| Compose, CI, and rollback | [Compose](../compose.yaml), [Dockerfile](../Dockerfile), [GitHub Actions](../.github/workflows/ci.yml), [deploy script](../scripts/deploy-local.sh) | [Deployment instructions](payment-followup.md#ci-and-local-deployment) |
+| Compose, CI, and rollback | [Compose](../compose.yaml), [Dockerfile](../Dockerfile), [GitHub Actions](../.github/workflows/ci.yml), [deploy script](../scripts/deploy-local.sh) | [Local deployment instructions](local-deployment.md) |
 | Architecture, patterns, and submission evidence | [Architecture decisions](adr), [pattern catalogue](phase-2-patterns.md), [deployment comparison](deployment-comparison.md), [AI log](prompt-log.md), [report source](phase-2-report.md) | [Demo runbook](phase-2-demo.md) |

@@ -1,12 +1,11 @@
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, literal_column, select, text
 from sqlalchemy.orm import Session
 
 from accounts_wallet.errors import Conflict, InsufficientFunds, InvalidAmount, NotFound
-from accounts_wallet.models import AuditLog, Hold, LedgerEntry, TopUp, Wallet
+from accounts_wallet.models import Hold, LedgerEntry, TopUp, Wallet
 
 ZERO = Decimal("0.00")
 CENT = Decimal("0.01")
@@ -74,24 +73,20 @@ def _record_movement(
     actor_user_id: int,
     reason: str,
 ) -> None:
-    entry = LedgerEntry(
-        wallet_id=wallet_id,
-        kind=kind,
-        reference=reference,
-        available_delta=available_delta,
-        held_delta=held_delta,
-    )
-    session.add(entry)
     session.flush()
-    session.add(
-        AuditLog(
-            actor_user_id=actor_user_id,
-            action=kind,
-            target_type="wallet",
-            target_id=wallet_id,
-            reason=reason,
-            ledger_entry_id=entry.ledger_entry_id,
-        )
+    session.execute(
+        text(
+            "SELECT paylink_wallet_movement(:wallet, :kind, :reference, :available, :held, :actor, :reason)"
+        ),
+        {
+            "wallet": wallet_id,
+            "kind": kind,
+            "reference": reference,
+            "available": available_delta,
+            "held": held_delta,
+            "actor": actor_user_id,
+            "reason": reason,
+        },
     )
 
 
@@ -182,12 +177,19 @@ def credit_commission(
     )
 
 
-def _find_hold(session: Session, wallet_id: int, payment_reference: str) -> Hold | None:
-    return session.scalar(
-        select(Hold).where(
-            Hold.wallet_id == wallet_id, Hold.payment_reference == payment_reference
-        )
-    )
+def _execute_hold(
+    session: Session, statement: str, parameters: dict
+) -> tuple[Hold | None, str]:
+    session.flush()
+    row = session.execute(
+        select(Hold, literal_column("result"))
+        .from_statement(text(statement))
+        .execution_options(populate_existing=True),
+        parameters,
+    ).one()
+    if row.result == "wallet_missing":
+        raise NotFound("Wallet not found")
+    return row[0], row.result
 
 
 def hold_funds(
@@ -200,29 +202,21 @@ def hold_funds(
 ) -> Hold:
     """Reserve funds in the caller's transaction using the stable payment reference."""
     amount = _money(amount)
-    _lock_wallet(session, wallet_id)
-    existing = _find_hold(session, wallet_id, payment_reference)
-    if existing is not None:
-        if existing.amount != amount:
-            raise Conflict(
-                "Payment reference already has a hold for a different amount"
-            )
-        return existing
-    if get_balance(session, wallet_id).available < amount:
-        raise InsufficientFunds("Wallet has insufficient available funds")
-
-    hold = Hold(wallet_id=wallet_id, payment_reference=payment_reference, amount=amount)
-    session.add(hold)
-    _record_movement(
+    hold, result = _execute_hold(
         session,
-        wallet_id,
-        kind="hold",
-        reference=payment_reference,
-        available_delta=-amount,
-        held_delta=amount,
-        actor_user_id=actor_user_id,
-        reason="Reserved funds for payment",
+        "SELECT result, (reservation).* FROM paylink_wallet_reserve(:wallet, :reference, :amount, :actor)",
+        {
+            "wallet": wallet_id,
+            "reference": payment_reference,
+            "amount": amount,
+            "actor": actor_user_id,
+        },
     )
+    if result == "insufficient":
+        raise InsufficientFunds("Wallet has insufficient available funds")
+    if result == "amount_conflict":
+        raise Conflict("Payment reference already has a hold for a different amount")
+    assert hold is not None
     return hold
 
 
@@ -235,28 +229,21 @@ def _finalize_hold(
     capture: bool,
     reason: str,
 ) -> Hold:
-    _lock_wallet(session, wallet_id)
-    hold = _find_hold(session, wallet_id, payment_reference)
+    hold, result = _execute_hold(
+        session,
+        "SELECT result, (reservation).* FROM paylink_wallet_finish(:wallet, :reference, :actor, :capture, :reason)",
+        {
+            "wallet": wallet_id,
+            "reference": payment_reference,
+            "actor": actor_user_id,
+            "capture": capture,
+            "reason": reason,
+        },
+    )
     if hold is None:
         raise NotFound("Payment hold not found")
-    status = "captured" if capture else "released"
-    if hold.status == status:
-        return hold
-    if hold.status != "held":
+    if result == "status_conflict":
         raise Conflict(f"Payment hold was already {hold.status}")
-
-    hold.status = status
-    hold.finalized_at = datetime.now(UTC)
-    _record_movement(
-        session,
-        wallet_id,
-        kind="capture" if capture else "release",
-        reference=payment_reference,
-        available_delta=ZERO if capture else hold.amount,
-        held_delta=-hold.amount,
-        actor_user_id=actor_user_id,
-        reason=reason,
-    )
     return hold
 
 

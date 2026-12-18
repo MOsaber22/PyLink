@@ -117,7 +117,12 @@ def test_release_is_idempotent_and_prevents_later_capture(postgres_sessions):
             actor_user_id=user_id,
         )
         assert get_balance(session, wallet_id).held == Decimal("50.50")
+    with postgres_sessions() as session:
+        capture_funds(session, wallet_id, "release-payment", actor_user_id=user_id)
+        assert get_balance(session, wallet_id).held == Decimal("0.00")
+        session.rollback()
     with postgres_sessions.begin() as session:
+        assert get_balance(session, wallet_id).held == Decimal("50.50")
         release_funds(session, wallet_id, "release-payment", actor_user_id=user_id)
         release_funds(session, wallet_id, "release-payment", actor_user_id=user_id)
         with pytest.raises(Conflict, match="already released"):

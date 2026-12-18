@@ -95,6 +95,7 @@ async def measure(
         maxsize=args.concurrency * 2
     )
     results: Counter[str] = Counter()
+    windows = [0] * math.ceil(args.seconds / 10)
     async with httpx.AsyncClient(
         base_url=args.url, timeout=15, trust_env=False
     ) as client:
@@ -129,9 +130,12 @@ async def measure(
                     response.status_code == 200
                     and response.json()["status"] == "Completed"
                 ):
-                    results[
-                        "completed" if loop.time() <= end else "completed_late"
-                    ] += 1
+                    elapsed = loop.time() - start
+                    if elapsed < args.seconds:
+                        results["completed"] += 1
+                        windows[int(elapsed // 10)] += 1
+                    else:
+                        results["completed_late"] += 1
                 else:
                     results[f"http_{response.status_code}"] += 1
 
@@ -153,6 +157,7 @@ async def measure(
         f"Completed within window: {results['completed']} ({results['completed'] / args.seconds:.2f}/s)"
     )
     print("Counts:", dict(results))
+    print("Completed in consecutive 10-second intervals:", windows)
     print(
         "100 payments/s window-average target:",
         "met" if results["completed"] >= 100 * args.seconds else "missed",
