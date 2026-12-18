@@ -10,11 +10,11 @@ PayLink is a wallet-funded bill payment backend built with Python 3.12, FastAPI,
 | Functional correctness | 25 tests passed, including all eight specified hard cases |
 | Application line coverage | 88.72% across Accounts and Wallet, Payment Processing, Biller Integration, and Payment Follow-up |
 | Tested billers | ElectroCo REST/JSON with signed v2, AquaCo XML, and TopUpNet REST with signed asynchronous callbacks |
-| Throughput | 44.93 completed payments/s over 60 seconds with four API workers on the measured host. Target: 100/s. |
+| Throughput | 44.93 completed payments/s locally and 31.48/s in hosted Compose, over 60 seconds. Target: 100/s. |
 
 ### Release status
 
-The repository includes the deploy and rollback configuration, the final implementation map, and the demo runbook. GitHub's hosted default-branch run 50357510934 passed tests, image build, and the real Compose smoke test. Its local deploy job was skipped. GitHub reported zero self-hosted runners and the deployment toggle is unset. The team owns the eight-minute recording and course-page submission.
+The repository includes the deploy and rollback configuration, the final implementation map, and the demo runbook. GitHub hosted release run 50361401746 passed tests, image build, and the Compose smoke test and published the measured throughput. The default-branch local deploy job was skipped. GitHub reported zero self-hosted runners and the deployment toggle is unset. The team owns the eight-minute recording and course-page submission.
 
 ## System implementation
 
@@ -42,7 +42,7 @@ The modular monolith keeps Wallet and Payment Processing within one PostgreSQL t
 
 ### Performance
 
-Database commits, provider round trips, and authentication affect payment latency. A hold commits before any network call, which limits how long a provider can extend the financial transaction. Reusable bearer sessions move password verification outside the timed payment path. The provider clients reuse connections within each API worker. The original Basic Auth run completed 436 payments at 7.27/s in 60 seconds. With bearer sessions, a PostgreSQL test database, the ElectroCo mock, and both follow-up workers on Windows, one API worker completed 2,231 payments (37.18/s) and four workers completed 2,696 payments (44.93/s), each with 7,200 offered requests over 60 seconds. The bounded load queue skipped 4,458 starts in the four-worker run, and 46 further payments finished after the window. The 100/s target remains unmet on this host.
+Database commits, provider round trips, and authentication affect payment latency. The hold commits before the network call. Reusable bearer sessions move password verification outside the timed payment path, and API workers reuse provider connections. The original 60-second Basic Auth run completed 436 payments (7.27/s). With bearer sessions and 7,200 offered payments per minute, one local API worker completed 2,231 (37.18/s), four local workers completed 2,696 (44.93/s), and four hosted Compose workers completed 1,889 (31.48/s). Hosted CI reported 5,283 starts skipped by the bounded queue and 28 completions after the window. All measured runs missed the 100/s target.
 
 ### Availability
 

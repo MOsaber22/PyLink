@@ -48,6 +48,8 @@ The local non-Docker verification used PostgreSQL 16, one API process, the Elect
 
 The final release adds expiring bearer sessions and reuses HTTP connections to the billers. At an offered rate of 120 payments/s over 60 seconds, one API worker completed 2,231 payments (37.18/s) with 24 load workers, and four API workers completed 2,696 payments (44.93/s) with 48 load workers. Both runs used native Windows, PostgreSQL 16, the ElectroCo HTTP mock, and the two follow-up workers. The 100/s target remains unmet in this environment.
 
+In hosted Docker Compose, four API workers completed 1,889 payments within 60 seconds (31.48/s). There were 5,283 requests the bounded queue could not start and 28 completions after the window. Hosted CI passed its Compose smoke test, measured 88.72% application coverage, and published both artifacts. [Hosted release check](https://github.com/MOsaber22/PyLink/actions/runs/50361401746)
+
 ## CI and local deployment
 
 GitHub Actions runs lint, integration tests, coverage, a Docker image build, and a Compose health check on pushes and pull requests. The self-hosted deploy job runs on the repository's default branch after the hosted checks pass and the repository variable `PAYLINK_LOCAL_DEPLOY_ENABLED` is `true`.
