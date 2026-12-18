@@ -14,7 +14,7 @@ PayLink is a wallet-funded bill payment backend built with Python 3.12, FastAPI,
 
 ### Release status
 
-The repository includes the deploy and rollback configuration, the final implementation map, and the demo runbook. GitHub hosted release run 50361401746 passed tests, image build, and the Compose smoke test and published the measured throughput. The default-branch local deploy job was skipped. GitHub reported zero self-hosted runners and the deployment toggle is unset. The team owns the eight-minute recording and course-page submission.
+Phase 2 is merged into master at 75787cf. GitHub Actions run 50371219259 passed lint, pytest, image build, and the hosted Docker Compose database health check. It published the coverage and throughput artifacts. GitHub skipped deploy-local because the repository deployment variable is unset. The repository has zero self-hosted runners. Team-machine deployment evidence is pending.
 
 ## System implementation
 
@@ -42,7 +42,7 @@ The modular monolith keeps Wallet and Payment Processing within one PostgreSQL t
 
 ### Performance
 
-PostgreSQL routines batch wallet reservations and payment state writes, then batch capture, fees, and the outbox event. The hold still commits before the provider call. A local profile went from about 37 to 14 top-level SQL statements per payment. The optimized run used eight API workers, PostgreSQL 16, the signed ElectroCo v2 HTTP mock, and two follow-up workers on Windows. Of 8,400 offered submissions with pre-created quotes and bearer sessions, 6,932 completed within 60 seconds. The slowest ten-second interval completed 1,054. The generator skipped 1,436 starts and 32 completions arrived after the window. The earlier four-worker hosted Compose run reached 31.48/s before the optimization. Host resources and worker configuration affect throughput.
+PostgreSQL routines batch wallet reservations and payment state writes, then batch capture, fees, and the outbox event. The hold still commits before the provider call. A local profile went from about 37 to 14 top-level SQL statements per payment. The optimized run used eight API workers, PostgreSQL 16, the signed ElectroCo v2 HTTP mock, and two follow-up workers on Windows. Of 8,400 offered submissions with pre-created quotes and bearer sessions, 6,932 completed within 60 seconds. The slowest ten-second interval completed 1,054. The generator skipped 1,436 starts and 32 completions arrived after the window. The four-worker hosted Compose benchmark on master completed 3,333 payments in 60 seconds (55.55/s). Host resources and worker configuration affect throughput.
 
 ### Availability
 
@@ -108,6 +108,8 @@ Student 3's committed integration contains both versions. The provider code, ver
 
 GitHub Actions installs dependencies, lints, runs PostgreSQL-backed tests, exports coverage, and builds a Docker image on pushes and pull requests. A hosted job starts the Compose stack and calls the database health endpoint. On a successful default-branch push, the opt-in deployment job targets a team runner labeled paylink-deploy and records the revision after it passes health checks. The setup and native Windows commands are in docs/local-deployment.md.
 
+For 75787cf, the hosted Compose request to /health/db returned {"status":"ok","database":"connected"}. The team-runner job and its health response still need to be recorded. [GitHub Actions run 50371219259](https://github.com/MOsaber22/PyLink/actions/runs/50371219259)
+
 | Option | Cost | Scaling | Risk |
 | --- | --- | --- | --- |
 | Team laptop with Docker Compose | Existing machine, power, disk, and team maintenance | One host scales vertically initially; worker processes can be replicated | Machine and PostgreSQL volume share a failure boundary |
@@ -118,11 +120,21 @@ The local stack uses one application Dockerfile and separate Compose processes f
 
 ## AI use and hand-in
 
-The Phase 2 prompt log has ten entries, including six with explicit fixes or rejections. AI helped build test fixtures, adapters, permission checks, and deployment documentation. Team review and runtime evidence exposed configuration assumptions, a retry test based on a different clock, incorrect fixture transaction boundaries, and the cost of authenticating every benchmark request with a password.
+The Phase 2 prompt log has 15 entries, including eight explicit fixes or rejections. AI helped build test fixtures, adapters, permission checks, and deployment documentation. Runtime evidence exposed configuration assumptions, a retry test based on a different clock, incorrect fixture transaction boundaries, and the cost of authenticating every benchmark request with a password.
 
 The team changed the initial Redis Streams plan to a PostgreSQL-backed event bus. Each consumer acknowledges independently and can be tested with the same PostgreSQL service as the payment flow. The final decisions and their trade-offs are recorded in the ADRs.
 
-### Submission files and ownership
+### Phase 2 team roles
+
+| Role | Lead |
+| --- | --- |
+| Requirements and product | Team confirmation pending |
+| Quality and DevOps | Team confirmation pending |
+| Architecture | Team confirmation pending |
+
+### Repository and submission
+
+The repository is private. GitHub declined the branch-protection request for master on the current plan. GitHub also shows no review recorded on the merged Phase 2 pull request.
 
 - Implementation map, pattern catalogue, ADRs, deployment comparison, and actual test and performance measurements are in docs.
 - The README gives the two-command startup for a fresh Docker Compose checkout. The handoff covers testing without Docker.
