@@ -46,6 +46,8 @@ To measure throughput, use a **disposable local database** with the API and Elec
 
 The local non-Docker verification used PostgreSQL 16, one API process, the ElectroCo HTTP mock, both follow-up workers, and eight load workers on Windows. It offered 6,000 authenticated requests in 60 seconds. 436 completed within the window (7.27 payments/s), eight completed after the window, and 5,556 were skipped when the load generator's bounded queue was full. This run missed the 100 payments/s target. The full automated suite passed 21 tests with 87.85% line coverage across the four application packages.
 
+The final release adds expiring bearer sessions and reuses HTTP connections to the billers. At an offered rate of 120 payments/s over 60 seconds, one API worker completed 2,231 payments (37.18/s) with 24 load workers, and four API workers completed 2,696 payments (44.93/s) with 48 load workers. Both runs used native Windows, PostgreSQL 16, the ElectroCo HTTP mock, and the two follow-up workers. The 100/s target remains unmet in this environment.
+
 ## CI and local deployment
 
 GitHub Actions runs lint, integration tests, coverage, a Docker image build, and a Compose health check on pushes and pull requests. The self-hosted deploy job runs on the repository's default branch after the hosted checks pass and the repository variable `PAYLINK_LOCAL_DEPLOY_ENABLED` is `true`.

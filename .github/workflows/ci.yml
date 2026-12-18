@@ -59,10 +59,30 @@ jobs:
       - name: Smoke test Docker Compose stack
         env:
           PAYLINK_IMAGE: paylink-api:ci
+          PAYLINK_API_WORKERS: ${{ github.event_name == 'push' && '4' || '1' }}
         run: |
           docker compose --project-name paylink-ci --env-file .env.example config --quiet
           docker compose --project-name paylink-ci --env-file .env.example up --detach --no-build --wait --wait-timeout 90
           curl --fail --silent --show-error http://127.0.0.1:8000/health/db
+
+      - name: Measure one minute of authenticated payments
+        if: github.event_name == 'push'
+        timeout-minutes: 6
+        env:
+          PAYLINK_IMAGE: paylink-api:ci
+          PAYLINK_API_WORKERS: '4'
+        run: |
+          set -o pipefail
+          docker compose --project-name paylink-ci --env-file .env.example exec -T api python -m scripts.load_payments --seed-disposable-db --rate 120 --seconds 60 --concurrency 48 | tee payment-throughput.txt
+          cat payment-throughput.txt >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload throughput measurement
+        if: always() && github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: payment-throughput
+          path: payment-throughput.txt
+          if-no-files-found: ignore
 
       - name: Stop smoke-test stack
         if: always()
