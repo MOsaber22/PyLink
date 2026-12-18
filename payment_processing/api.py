@@ -217,13 +217,20 @@ def payment_status(reference: str, user: AuthenticatedUser, session: DatabaseSes
     return payment
 
 
-@router.get("/support/payments/{reference}", response_model=SupportPaymentView)
-def support_payment(reference: str, user: CurrentUser, session: DatabaseSession):
+def get_support_payment(
+    reference: str, user: CurrentUser, session: DatabaseSession
+) -> Payment:
     if user.role not in {"support", "admin"}:
         raise HTTPException(403, "Support access required")
     payment = session.scalar(select(Payment).where(Payment.reference == reference))
     if payment is None:
         raise NotFound("Payment not found")
+    return payment
+
+
+@router.get("/support/payments/{reference}", response_model=SupportPaymentView)
+def support_payment(reference: str, user: CurrentUser, session: DatabaseSession):
+    payment = get_support_payment(reference, user, session)
     movements = session.scalars(
         select(LedgerEntry)
         .where(
@@ -244,13 +251,7 @@ def support_payment(reference: str, user: CurrentUser, session: DatabaseSession)
     "/support/payments/{reference}/audit", response_model=list[PaymentAuditView]
 )
 def payment_audit(reference: str, user: CurrentUser, session: DatabaseSession):
-    if user.role not in {"support", "admin"}:
-        raise HTTPException(403, "Support access required")
-    payment_id = session.scalar(
-        select(Payment.payment_id).where(Payment.reference == reference)
-    )
-    if payment_id is None:
-        raise NotFound("Payment not found")
+    payment = get_support_payment(reference, user, session)
     return list(
         session.scalars(
             select(AuditLog)
@@ -259,7 +260,7 @@ def payment_audit(reference: str, user: CurrentUser, session: DatabaseSession):
                 or_(
                     and_(
                         AuditLog.target_type == "payment",
-                        AuditLog.target_id == payment_id,
+                        AuditLog.target_id == payment.payment_id,
                     ),
                     and_(
                         LedgerEntry.reference == reference,
