@@ -126,11 +126,12 @@ The team changed the initial Redis Streams plan to a PostgreSQL-backed event bus
 
 ### Phase 2 team roles
 
-| Role | Lead |
-| --- | --- |
-| Requirements and product | Team confirmation pending |
-| Quality and DevOps | Team confirmation pending |
-| Architecture | Team confirmation pending |
+| Team member | Student ID | Phase 2 workstream |
+| --- | --- | --- |
+| Mohamed Saber Ahmed | 20240502 | Student 1: Accounts and Wallet |
+| Seif Azab | 20240262 | Student 2: Payment Processing, Fees and Commissions |
+| Eslam Adel | 20231019 | Student 3: Biller Catalog and Integration |
+| Mohamed Hany | 20240532 | Student 4: Notifications, Reconciliation, and DevOps |
 
 ### Repository and submission
 
@@ -138,5 +139,5 @@ The repository is private. GitHub declined the branch-protection request for mas
 
 - Implementation map, pattern catalogue, ADRs, deployment comparison, and actual test and performance measurements are in docs.
 - The README gives the two-command startup for a fresh Docker Compose checkout. The handoff covers testing without Docker.
-- The demo runbook covers a successful mock payment, one duplicate retry, a refusal with funds returned, and the pipeline deployment. The team records the video.
-- The final tag and course upload remain pending until the team has the demo and verifies deployment on its Docker-enabled runner.
+- The team supplied the recorded demonstration in its [Google Drive demo video folder](https://drive.google.com/drive/folders/1OYoVB7jcVYdyc4nKhmRiZIyVyvjX9tiX?usp=drive_link).
+- The final tag and course upload are pending. Deployment on a team Docker host remains unverified.
