@@ -9,6 +9,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY main.py database.py alembic.ini ./
 COPY accounts_wallet/ ./accounts_wallet/
+COPY payment_processing/ ./payment_processing/
 COPY migrations/ ./migrations/
 
 EXPOSE 8000

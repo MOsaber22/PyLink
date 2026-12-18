@@ -108,7 +108,7 @@ class LedgerEntry(Base):
             "wallet_id", "kind", "reference", name="uq_wallet_ledger_movement"
         ),
         CheckConstraint(
-            "(kind = 'top_up' AND available_delta > 0 AND held_delta = 0) OR "
+            "(kind IN ('top_up', 'commission') AND available_delta > 0 AND held_delta = 0) OR "
             "(kind = 'hold' AND held_delta > 0 AND available_delta = -held_delta) OR "
             "(kind = 'capture' AND available_delta = 0 AND held_delta < 0) OR "
             "(kind = 'release' AND available_delta > 0 AND held_delta = -available_delta)",

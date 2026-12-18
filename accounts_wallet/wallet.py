@@ -146,6 +146,42 @@ def top_up(
     return result
 
 
+def credit_commission(
+    session: Session,
+    wallet_id: int,
+    payment_reference: str,
+    amount: Decimal,
+    *,
+    actor_user_id: int,
+) -> None:
+    """Credit the agent in the caller's payment settlement transaction."""
+    amount = _money(amount)
+    _lock_wallet(session, wallet_id)
+    existing = session.scalar(
+        select(LedgerEntry).where(
+            LedgerEntry.wallet_id == wallet_id,
+            LedgerEntry.kind == "commission",
+            LedgerEntry.reference == payment_reference,
+        )
+    )
+    if existing is not None:
+        if existing.available_delta != amount:
+            raise Conflict(
+                "Payment reference already has a different commission amount"
+            )
+        return
+    _record_movement(
+        session,
+        wallet_id,
+        kind="commission",
+        reference=payment_reference,
+        available_delta=amount,
+        held_delta=ZERO,
+        actor_user_id=actor_user_id,
+        reason="Agent commission for completed payment",
+    )
+
+
 def _find_hold(session: Session, wallet_id: int, payment_reference: str) -> Hold | None:
     return session.scalar(
         select(Hold).where(

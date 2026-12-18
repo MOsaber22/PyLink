@@ -8,7 +8,7 @@ The project focuses on safe money movement, clear payment status, modular biller
 
 **Selected stack:** Python 3, FastAPI, and PostgreSQL.
 
-**Current milestone:** The Phase 1 design and infrastructure are in place. Phase 2 Accounts and Wallet includes registration, role-protected verification and top-ups, ledger-derived balances, transaction history, and a wallet interface for Payment Processing. See the [Accounts and Wallet handoff](docs/accounts-wallet.md) for the API and transaction contract.
+**Current milestone:** Phase 2 Accounts and Wallet and Payment Processing are connected. The API can quote and pay a simulated ElectroCo bill, apply limits and fees, post wallet movements, and show support the payment history. See the [Accounts and Wallet handoff](docs/accounts-wallet.md) and the [Payment Processing handoff](docs/payment-processing.md).
 
 ## Features in scope
 

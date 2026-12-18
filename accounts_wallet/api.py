@@ -26,7 +26,7 @@ basic = HTTPBasic()
 DatabaseSession = Annotated[Session, Depends(get_session)]
 
 
-def current_user(
+def authenticated_user(
     credentials: Annotated[HTTPBasicCredentials, Depends(basic)],
     session: DatabaseSession,
 ) -> User:
@@ -35,6 +35,13 @@ def current_user(
         raise HTTPException(
             401, "Invalid email or password", headers={"WWW-Authenticate": "Basic"}
         )
+    return user
+
+
+AuthenticatedUser = Annotated[User, Depends(authenticated_user)]
+
+
+def current_user(user: AuthenticatedUser) -> User:
     if user.account_status != "active" or (
         user.blocked_until is not None and user.blocked_until > datetime.now(UTC)
     ):

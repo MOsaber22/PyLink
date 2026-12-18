@@ -1,0 +1,18 @@
+{
+  "minimum_payment": "5.00",
+  "maximum_payment": "10000.00",
+  "daily_limits": {"basic": "5000.00", "verified": "30000.00"},
+  "velocity_count": 5,
+  "velocity_window_seconds": 60,
+  "block_seconds": 600,
+  "timeout_seconds": 10,
+  "quote_seconds": 300,
+  "commission_rate": "0.40",
+  "fees": {
+    "electricity": {"kind": "fixed", "fee": "2.50"},
+    "water": {"kind": "fixed", "fee": "2.50"},
+    "mobile": {"kind": "percentage", "rate": "0.015", "minimum": "1.00"},
+    "internet": {"kind": "tiered", "threshold": "200.00", "lower_fee": "2.00", "upper_fee": "4.00"}
+  },
+  "promotion": null
+}
