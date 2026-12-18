@@ -1,5 +1,7 @@
 import os
+from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -14,7 +16,15 @@ from payment_followup.api import router as followup_router
 from payment_processing.api import router as payment_router
 from payment_processing.billers import BillerUnavailable
 
-app = FastAPI(title="PayLink API")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    with httpx.Client(trust_env=False) as client:
+        app.state.biller_http_client = client
+        yield
+
+
+app = FastAPI(title="PayLink API", lifespan=lifespan)
 app.include_router(router)
 app.include_router(payment_router)
 app.include_router(biller_router)

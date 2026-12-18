@@ -14,12 +14,13 @@ from sqlalchemy.orm import Session
 
 from accounts_wallet.accounts import PASSWORD_HASH
 from accounts_wallet.models import User, Wallet
+from accounts_wallet.sessions import issue_session
 from accounts_wallet.wallet import top_up
 from database import get_engine
 from payment_processing.models import PaymentQuote
 
 
-def seed_quotes(count: int) -> tuple[list[tuple[int, str]], str]:
+def seed_quotes(count: int, authentication: str) -> tuple[list[tuple[int, str]], str]:
     # Keep each customer below the five-payment velocity limit.
     customers = math.ceil(count / 5)
     run_id = secrets.token_hex(6)
@@ -55,6 +56,11 @@ def seed_quotes(count: int) -> tuple[list[tuple[int, str]], str]:
                 actor_user_id=user_id,
                 accepted=True,
             )
+        credentials = (
+            [issue_session(session, user_id)[0] for user_id in users]
+            if authentication == "bearer"
+            else emails
+        )
         quote_ids = session.scalars(
             insert(PaymentQuote).returning(
                 PaymentQuote.quote_id, sort_by_parameter_order=True
@@ -76,7 +82,7 @@ def seed_quotes(count: int) -> tuple[list[tuple[int, str]], str]:
             ],
         ).all()
     return [
-        (quote_id, emails[index % customers])
+        (quote_id, credentials[index % customers])
         for index, quote_id in enumerate(quote_ids)
     ], password
 
@@ -99,15 +105,21 @@ async def measure(
 
         async def worker() -> None:
             while (job := await queue.get()) is not None:
-                quote_id, email = job
+                quote_id, credential = job
                 if loop.time() >= end:
                     results["not_started"] += 1
                     continue
                 try:
+                    headers = {"Idempotency-Key": f"load-{quote_id}"}
+                    auth = None
+                    if args.authentication == "bearer":
+                        headers["Authorization"] = f"Bearer {credential}"
+                    else:
+                        auth = (credential, password)
                     response = await client.post(
                         "/payments",
-                        auth=(email, password),
-                        headers={"Idempotency-Key": f"load-{quote_id}"},
+                        auth=auth,
+                        headers=headers,
                         json={"quote_id": quote_id, "confirmed_total": "52.50"},
                     )
                 except httpx.RequestError:
@@ -141,7 +153,10 @@ async def measure(
         f"Completed within window: {results['completed']} ({results['completed'] / args.seconds:.2f}/s)"
     )
     print("Counts:", dict(results))
-    print("Target:", "met" if results["completed"] == len(quotes) else "missed")
+    print(
+        "100 payments/s window-average target:",
+        "met" if results["completed"] >= 100 * args.seconds else "missed",
+    )
 
 
 def main() -> None:
@@ -150,11 +165,14 @@ def main() -> None:
     parser.add_argument("--rate", type=int, default=100)
     parser.add_argument("--seconds", type=int, default=60)
     parser.add_argument("--concurrency", type=int, default=12)
+    parser.add_argument(
+        "--authentication", choices=("basic", "bearer"), default="bearer"
+    )
     parser.add_argument("--seed-disposable-db", required=True, action="store_true")
     args = parser.parse_args()
     if min(args.rate, args.seconds, args.concurrency) < 1:
         parser.error("Rate, time and concurrency must be positive")
-    quotes, password = seed_quotes(args.rate * args.seconds)
+    quotes, password = seed_quotes(args.rate * args.seconds, args.authentication)
     asyncio.run(measure(args, quotes, password))
 
 

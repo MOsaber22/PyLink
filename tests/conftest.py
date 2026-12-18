@@ -4,8 +4,10 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, func, or_, select
 from sqlalchemy.orm import sessionmaker
+
+from accounts_wallet.models import AuditLog, LedgerEntry
 
 
 @pytest.fixture(scope="module")
@@ -25,7 +27,27 @@ def postgres_sessions():
                 config = Config("alembic.ini")
                 config.attributes["connection"] = connection
                 command.upgrade(config, "head")
-            yield sessionmaker(engine)
+            sessions = sessionmaker(engine)
+            yield sessions
+            with sessions() as session:
+                unaudited = session.scalar(
+                    select(func.count())
+                    .select_from(LedgerEntry)
+                    .outerjoin(
+                        AuditLog,
+                        AuditLog.ledger_entry_id == LedgerEntry.ledger_entry_id,
+                    )
+                    .where(
+                        or_(
+                            AuditLog.actor_user_id.is_(None),
+                            AuditLog.created_at.is_(None),
+                            func.trim(AuditLog.reason) == "",
+                        )
+                    )
+                )
+                assert unaudited == 0, (
+                    "Every tested wallet movement needs an actor, timestamp, and reason"
+                )
         finally:
             engine.dispose()
             with admin_engine.begin() as connection:
