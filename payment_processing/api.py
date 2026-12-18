@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 
 from accounts_wallet.api import AuthenticatedUser, CurrentUser, DatabaseSession
 from accounts_wallet.errors import Conflict, NotFound
@@ -84,6 +84,16 @@ class SupportPaymentView(PaymentView):
     customer_id: int
     history: list[TransitionView]
     wallet_movements: list[LedgerEntryView]
+
+
+class PaymentAuditView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    action: str
+    actor_user_id: int
+    created_at: datetime
+    reason: str
+    ledger_entry_id: int | None
 
 
 class RestrictionInput(BaseModel):
@@ -207,13 +217,20 @@ def payment_status(reference: str, user: AuthenticatedUser, session: DatabaseSes
     return payment
 
 
-@router.get("/support/payments/{reference}", response_model=SupportPaymentView)
-def support_payment(reference: str, user: CurrentUser, session: DatabaseSession):
+def get_support_payment(
+    reference: str, user: CurrentUser, session: DatabaseSession
+) -> Payment:
     if user.role not in {"support", "admin"}:
         raise HTTPException(403, "Support access required")
     payment = session.scalar(select(Payment).where(Payment.reference == reference))
     if payment is None:
         raise NotFound("Payment not found")
+    return payment
+
+
+@router.get("/support/payments/{reference}", response_model=SupportPaymentView)
+def support_payment(reference: str, user: CurrentUser, session: DatabaseSession):
+    payment = get_support_payment(reference, user, session)
     movements = session.scalars(
         select(LedgerEntry)
         .where(
@@ -227,6 +244,39 @@ def support_payment(reference: str, user: CurrentUser, session: DatabaseSession)
         customer_id=payment.customer_id,
         history=[TransitionView.model_validate(step) for step in payment.history],
         wallet_movements=[LedgerEntryView.model_validate(entry) for entry in movements],
+    )
+
+
+@router.get(
+    "/support/payments/{reference}/audit", response_model=list[PaymentAuditView]
+)
+def payment_audit(reference: str, user: CurrentUser, session: DatabaseSession):
+    payment = get_support_payment(reference, user, session)
+    return list(
+        session.scalars(
+            select(AuditLog)
+            .outerjoin(LedgerEntry)
+            .where(
+                or_(
+                    and_(
+                        AuditLog.target_type == "payment",
+                        AuditLog.target_id == payment.payment_id,
+                    ),
+                    and_(
+                        LedgerEntry.reference == reference,
+                        LedgerEntry.kind.in_(
+                            (
+                                "hold",
+                                "capture",
+                                "release",
+                                "commission",
+                            )
+                        ),
+                    ),
+                )
+            )
+            .order_by(AuditLog.audit_log_id)
+        )
     )
 
 

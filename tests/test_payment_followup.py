@@ -264,3 +264,18 @@ def setup_support(postgres_sessions, monkeypatch):
 def settlement_url():
     today = datetime.now(UTC).astimezone(CAIRO).date()
     return f"/support/reconciliation/imports?biller=electroco&settlement_date={today}"
+
+
+def test_support_can_trace_the_payment_money_movements(postgres_sessions, monkeypatch):
+    reference, email = complete_demo_payment(postgres_sessions)
+    support = setup_support(postgres_sessions, monkeypatch)
+    url = f"/support/payments/{reference}/audit"
+    with TestClient(app) as client:
+        assert client.get(url, auth=(email, "test-password-only")).status_code == 403
+        result = client.get(url, auth=support)
+        assert result.status_code == 200, result.text
+        assert {record["action"] for record in result.json()} == {"hold", "capture", "recognize_fee"}
+        assert all(
+            record["actor_user_id"] and record["created_at"] and record["reason"]
+            for record in result.json()
+        )

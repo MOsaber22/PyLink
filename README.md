@@ -10,6 +10,8 @@ The project focuses on safe money movement, clear payment status, modular biller
 
 **Current milestone:** Accounts and Wallet, Payment Processing, Biller Integration, Notifications, and Reconciliation are connected. The API quotes and pays through three HTTP biller mocks. Independent workers deliver simulated receipts and reconcile settlement files. See the [Biller Integration handoff](docs/biller-integration.md) and [Student 4 handoff](docs/payment-followup.md).
 
+**Phase 2 submission:** [Final report](output/pdf/paylink-phase-2-final-report.pdf) · [Implementation map](docs/phase-2-map.md) · [Pattern evidence](docs/phase-2-patterns.md) · [Demo runbook](docs/phase-2-demo.md) · [Local deployment](docs/local-deployment.md)
+
 ## Features in scope
 
 - Customer registration and verification levels.

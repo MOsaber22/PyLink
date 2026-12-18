@@ -7,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Identity,
+    LargeBinary,
     Numeric,
     String,
     UniqueConstraint,
@@ -55,6 +56,16 @@ class Wallet(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     user: Mapped[User] = relationship(back_populates="wallet")
+
+
+class AccountSession(Base):
+    __tablename__ = "account_sessions"
+
+    token_digest: Mapped[bytes] = mapped_column(LargeBinary(32), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.user_id", ondelete="CASCADE")
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
 class TopUp(Base):

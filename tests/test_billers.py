@@ -79,6 +79,8 @@ def biller_stack(postgres_sessions, monkeypatch):
 
         def send(request):
             requests_seen.append(request)
+            if request.url.port == 8011 and b"offline-meter" in request.content:
+                raise httpx.ConnectError("ElectroCo is unavailable", request=request)
             response = providers[request.url.port].request(
                 request.method,
                 request.url.raw_path.decode(),
@@ -120,6 +122,24 @@ def quote_and_pay(api, auth, biller, number):
     )
     assert response.status_code == 200, response.text
     return response.json(), body
+
+
+def test_one_biller_outage_does_not_stop_other_billers(biller_stack):
+    api, seed, _, _, _ = biller_stack
+    auth = seed()
+    response = api.post(
+        "/payments/quotes",
+        auth=auth,
+        json={
+            "biller": "electroco",
+            "bill_reference": "offline-meter",
+        },
+    )
+    assert response.status_code == 502
+    assert api.get("/wallet", auth=auth).json()["available"] == "250.00"
+    payment, _body = quote_and_pay(api, auth, "aquaco", "healthy-water-account")
+    assert payment["status"] == "Completed"
+    assert api.get("/wallet", auth=auth).json()["available"] == "172.50"
 
 
 @pytest.mark.parametrize("version", ["v1", "v2"])

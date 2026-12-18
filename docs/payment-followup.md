@@ -38,19 +38,27 @@ Run `python -m pytest -q` with `TEST_DATABASE_URL` set. Hard case #5 verifies th
 
 **Observer pattern:** Earlier Payment Processing persisted outcomes for downstream modules. The two workers now observe those events independently and acknowledge their own progress. See `payment_followup/events.py` and the [communication ADR](adr/0003-payment-event-communication.md).
 
-To measure throughput, use a **disposable local database** with the API and ElectroCo mock running against it. The script seeds test customers, funded wallets, and quotes, then times the authenticated payment requests:
+To reproduce the 60-second native benchmark, use a **disposable PostgreSQL database** and apply the migrations. Point the API, follow-up workers, and benchmark at that same database. Run the ElectroCo v2 mock as in the biller handoff. With the disposable database configured in the local `.env`, start the API in its own terminal with eight workers:
 
 ```powershell
-.\.venv\Scripts\python.exe -m scripts.load_payments --seed-disposable-db --rate 100 --seconds 60 --concurrency 8
+.\.venv\Scripts\python.exe -m uvicorn main:app --port 8000 --workers 8 --no-access-log --env-file .env
 ```
 
-The local non-Docker verification used PostgreSQL 16, one API process, the ElectroCo HTTP mock, both follow-up workers, and eight load workers on Windows. It offered 6,000 authenticated requests in 60 seconds. 436 completed within the window (7.27 payments/s), eight completed after the window, and 5,556 were skipped when the load generator's bounded queue was full. This run missed the 100 payments/s target. The full automated suite passed 21 tests with 87.85% line coverage across the four application packages.
+Then run the load generator in another terminal. It seeds customers, wallet balances, and quotes before timing authenticated payment submissions.
+
+```powershell
+.\.venv\Scripts\python.exe -m dotenv run -- .\.venv\Scripts\python.exe -m scripts.load_payments --seed-disposable-db --rate 140 --seconds 60 --concurrency 32
+```
+
+The optimized native Windows run used PostgreSQL 16 with `max_connections=180`, eight API workers, the signed ElectroCo v2 HTTP mock, and both follow-up workers. It completed **6,932 payments in 60 seconds (115.53/s)**, with 1,054, 1,176, 1,197, 1,130, 1,222, and 1,153 completed in the six consecutive ten-second intervals. The generator skipped 1,436 starts at the offered rate of 140/s, and 32 completed after the window. Every request started by the generator completed successfully. The scoped PostgreSQL profile recorded about 14 top-level statements per completion, including transaction control and worker traffic, compared with about 37 before batching.
+
+The earlier four-worker configurations measured 44.93/s on Windows and 31.48/s on GitHub-hosted Compose. Worker count, connection capacity, and host resources affect the rate. The native run measures the prequoted ElectroCo payment path with independent customer wallets. [Earlier hosted release check](https://github.com/MOsaber22/PyLink/actions/runs/50361401746)
 
 ## CI and local deployment
 
 GitHub Actions runs lint, integration tests, coverage, a Docker image build, and a Compose health check on pushes and pull requests. The self-hosted deploy job runs on the repository's default branch after the hosted checks pass and the repository variable `PAYLINK_LOCAL_DEPLOY_ENABLED` is `true`.
 
-1. Register a team-controlled Linux self-hosted runner with Docker and Compose and add the `paylink-deploy` label. Use your private team repository and protect the default branch. Pull-request checks run on GitHub-hosted machines. [GitHub Actions secure use](https://docs.github.com/en/actions/reference/security/secure-use)
+1. Register a team-controlled self-hosted runner with Docker and Compose and add the `paylink-deploy` label. Windows runners can use Docker Desktop in Linux-container mode and Git for Windows for the workflow's Bash step. [Local deployment walkthrough](local-deployment.md)
 2. Put the runner's deployment environment file at `$HOME/.config/paylink/.env`, or set `PAYLINK_DEPLOY_ENV` to its path. Use the updated `.env.example` field names. Then enable `PAYLINK_LOCAL_DEPLOY_ENABLED`.
 3. The deploy script builds a commit-tagged image, starts Compose, verifies API/database health, and records the last successful release. Retain the image tags and release metadata for rollback. [Docker Compose startup checks](https://docs.docker.com/reference/cli/docker/compose/up/)
 

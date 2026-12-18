@@ -1,11 +1,9 @@
-from collections.abc import Iterator
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, Protocol
 
-import httpx
-from fastapi import Depends
+from fastapi import Depends, Request
 from sqlalchemy.orm import Session
 
 from accounts_wallet.errors import AccountWalletError, NotFound
@@ -92,9 +90,9 @@ class DemoElectroCo:
 
 
 def get_biller_gateway(
+    request: Request,
     session: Annotated[Session, Depends(get_session)],
-) -> Iterator[BillerGateway]:
+) -> BillerGateway:
     from biller_integration.gateway import CatalogGateway
 
-    with httpx.Client(trust_env=False) as client:
-        yield CatalogGateway(session, client)
+    return CatalogGateway(session, request.app.state.biller_http_client)

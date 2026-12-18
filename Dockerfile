@@ -14,6 +14,7 @@ COPY biller_mocks/ ./biller_mocks/
 COPY payment_followup/ ./payment_followup/
 COPY payment_processing/ ./payment_processing/
 COPY migrations/ ./migrations/
+COPY scripts/load_payments.py ./scripts/load_payments.py
 
 EXPOSE 8000
 
