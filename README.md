@@ -8,7 +8,7 @@ The project focuses on safe money movement, clear payment status, modular biller
 
 **Selected stack:** Python 3, FastAPI, and PostgreSQL.
 
-**Current milestone:** Accounts and Wallet, Payment Processing, and Biller Integration are connected. The API quotes and pays bills through separate ElectroCo, AquaCo, and TopUpNet mocks. See the [Biller Integration handoff](docs/biller-integration.md) for mock scenarios, Postman requests, and local setup without Docker.
+**Current milestone:** Accounts and Wallet, Payment Processing, Biller Integration, Notifications, and Reconciliation are connected. The API quotes and pays through three HTTP biller mocks. Independent workers deliver simulated receipts and reconcile settlement files. See the [Biller Integration handoff](docs/biller-integration.md) and [Student 4 handoff](docs/payment-followup.md).
 
 ## Features in scope
 

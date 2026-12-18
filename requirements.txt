@@ -6,5 +6,6 @@ alembic>=1.16,<2
 pwdlib[argon2]>=0.2,<1
 tzdata
 pytest
+pytest-cov>=6,<8
 httpx
 ruff

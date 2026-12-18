@@ -10,6 +10,7 @@ from accounts_wallet.api import account_wallet_error, router
 from accounts_wallet.errors import AccountWalletError
 from biller_integration.api import router as biller_router
 from database import get_engine
+from payment_followup.api import router as followup_router
 from payment_processing.api import router as payment_router
 from payment_processing.billers import BillerUnavailable
 
@@ -17,6 +18,7 @@ app = FastAPI(title="PayLink API")
 app.include_router(router)
 app.include_router(payment_router)
 app.include_router(biller_router)
+app.include_router(followup_router)
 app.add_exception_handler(AccountWalletError, account_wallet_error)
 
 

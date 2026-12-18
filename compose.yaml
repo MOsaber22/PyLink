@@ -1,4 +1,7 @@
 x-postgres-url: &postgres-url postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+x-paylink-runtime: &paylink-runtime
+  image: ${PAYLINK_IMAGE:-paylink-local:dev}
+  pull_policy: never
 x-biller-urls: &biller-urls
   PAYLINK_ELECTROCO_URL: http://electroco:8000
   PAYLINK_AQUACO_URL: http://aquaco:8000
@@ -8,10 +11,11 @@ x-biller-urls: &biller-urls
 
 services:
   api:
+    <<: *paylink-runtime
     build: .
     command: ["sh", "-c", "alembic upgrade head && exec uvicorn main:app --host 0.0.0.0 --port 8000"]
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${PAYLINK_HTTP_PORT:-8000}:8000"
 
     environment:
       <<: *biller-urls
@@ -34,27 +38,46 @@ services:
       retries: 10
 
   electroco:
-    build: .
+    <<: *paylink-runtime
     command: ["uvicorn", "biller_mocks.electroco:app", "--host", "0.0.0.0"]
     environment:
       ELECTROCO_SIGNING_SECRET: ${ELECTROCO_SIGNING_SECRET:?Set ELECTROCO_SIGNING_SECRET in .env}
 
   aquaco:
-    build: .
+    <<: *paylink-runtime
     command: ["uvicorn", "biller_mocks.aquaco:app", "--host", "0.0.0.0"]
 
   topupnet:
-    build: .
+    <<: *paylink-runtime
     command: ["uvicorn", "biller_mocks.topupnet:app", "--host", "0.0.0.0"]
     environment:
       TOPUPNET_CALLBACK_SECRET: ${TOPUPNET_CALLBACK_SECRET:?Set TOPUPNET_CALLBACK_SECRET in .env}
       TOPUPNET_CALLBACK_URL: http://api:8000/billers/topupnet/callback
 
   biller-retry:
-    build: .
+    <<: *paylink-runtime
     command: ["python", "-m", "biller_integration.retry"]
     environment:
       <<: *biller-urls
+      DATABASE_URL: *postgres-url
+    depends_on:
+      api:
+        condition: service_healthy
+
+  notifications:
+    <<: *paylink-runtime
+    command: ["python", "-m", "payment_followup.worker", "notifications"]
+    environment:
+      DATABASE_URL: *postgres-url
+      PAYLINK_SMS_OUTAGE: ${PAYLINK_SMS_OUTAGE:-0}
+    depends_on:
+      api:
+        condition: service_healthy
+
+  reconciliation:
+    <<: *paylink-runtime
+    command: ["python", "-m", "payment_followup.worker", "reconciliation"]
+    environment:
       DATABASE_URL: *postgres-url
     depends_on:
       api:

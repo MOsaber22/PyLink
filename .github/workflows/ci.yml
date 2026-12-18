@@ -2,6 +2,9 @@ name: PayLink CI
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   build-test:
     runs-on: ubuntu-latest
@@ -35,10 +38,45 @@ jobs:
       - name: Lint
         run: ruff check .
 
-      - name: Test
+      - name: Test and measure domain coverage
         env:
           TEST_DATABASE_URL: postgresql+psycopg://paylink_test:paylink_test@127.0.0.1:5432/paylink_test
-        run: python -m pytest -q
+        run: >-
+          python -m pytest -q --cov=accounts_wallet --cov=payment_processing
+          --cov=biller_integration --cov=payment_followup --cov-report=term-missing
+          --cov-report=xml:coverage.xml --cov-fail-under=70
 
-      - name: Build Docker Image
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.xml
+
+      - name: Build stack image
         run: docker build -t paylink-api:ci .
+
+      - name: Smoke test Docker Compose stack
+        env:
+          PAYLINK_IMAGE: paylink-api:ci
+        run: |
+          docker compose --project-name paylink-ci --env-file .env.example config --quiet
+          docker compose --project-name paylink-ci --env-file .env.example up --detach --no-build --wait --wait-timeout 90
+          curl --fail --silent --show-error http://127.0.0.1:8000/health/db
+
+      - name: Stop smoke-test stack
+        if: always()
+        run: docker compose --project-name paylink-ci --env-file .env.example down --volumes
+
+  deploy-local:
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && vars.PAYLINK_LOCAL_DEPLOY_ENABLED == 'true'
+    needs: build-test
+    runs-on: [self-hosted, linux, paylink-deploy]
+    environment: local-deployment
+    concurrency:
+      group: paylink-local-deployment
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy to the team runner
+        run: bash scripts/deploy-local.sh "${GITHUB_SHA}"

@@ -24,7 +24,7 @@ Apply the latest Alembic revisions with `python -m alembic upgrade head` before 
 ## Integration contracts
 
 - **Biller Integration:** `get_biller_gateway` now uses the catalog-backed HTTP adapters. Trusted callback and retry evidence goes through `apply_biller_result`, using the same PayLink reference as the initial call. The retry worker also re-queries stale `SentToBiller` payments, such as those awaiting a callback.
-- **Notifications and Reconciliation:** Poll `payment_events` where `published_at` is null. Join through the transition to the payment, use the event ID for deduplication, and mark publication after the broker accepts it. The events cover `Unknown`, `Completed`, and `Refunded`. The outbox commits with payment and wallet updates. The dispatcher and consumers belong to the event integration work.
+- **Notifications and Reconciliation:** The two workers consume the durable PostgreSQL outbox independently. The events cover `Unknown`, `Completed`, and `Refunded`. Each worker acknowledges its own event in the same transaction as the downstream work it creates. [Worker handoff](payment-followup.md)
 - **Testing:** The PostgreSQL API tests exercise duplicate requests, a duplicate arriving while the first adapter call is in progress, timeout and release, fee and commission postings, fraud limits, and role checks.
 
 ## Design pattern evidence
